@@ -1,0 +1,588 @@
+{
+  "name": "reference-convention",
+  "version": 1,
+  "status": "rejected",
+  "created_at": "2026-12-20T07:28:37+00:00",
+  "skill": {
+    "title": "Distinguish counterparty settlement references from duplicated ledger references and corrupted statement fields",
+    "applies_when": "The ledger reference follows the OUR-REF-, OUR-PAY-, or OUR-INS- convention followed by a numeric identifier. Compare it with the first slash-delimited field of each bank description, preserving leading zeros. An identical full reference indicates a duplicate under this convention, while a CP-prefixed reference with the same numeric identifier is the expected settlement pattern, subject to independent field-integrity checks.",
+    "applicability_sql": "SELECT CASE WHEN substr(ref,1,8) IN ('OUR-REF-','OUR-PAY-','OUR-INS-') AND length(ref)>8 AND substr(ref,9) NOT GLOB '*[^0-9]*' THEN 1 ELSE 0 END AS applies FROM (SELECT trim(?) AS ref)",
+    "applicability_params": [
+      "reference"
+    ],
+    "sql": "WITH target AS (SELECT trim(?) AS ledger_ref, trim(?) AS ledger_currency, trim(?) AS ledger_amount, trim(?) AS ledger_beneficiary, trim(?) AS ledger_account), extracted AS (SELECT b.id AS bank_id, b.date AS bank_date, b.amount AS bank_amount, trim(b.currency) AS bank_currency, trim(b.account) AS bank_account, trim(substr(b.description,1,instr(b.description,' / ')-1)) AS statement_ref, substr(b.description,instr(b.description,' / ')+3) AS remainder, instr(b.description,' / ') AS first_separator, t.* FROM bank b CROSS JOIN target t), parsed AS (SELECT *, trim(substr(remainder,1,instr(remainder,' / ')-1)) AS beneficiary, trim(substr(remainder,instr(remainder,' / ')+3)) AS bank_code, instr(remainder,' / ') AS second_separator FROM extracted), classified AS (SELECT *, CASE WHEN first_separator>0 AND statement_ref=ledger_ref THEN 'EXACT' WHEN first_separator>0 AND substr(statement_ref,1,7) IN ('CP-REF-','CP-PAY-','CP-INS-') AND substr(statement_ref,8)=substr(ledger_ref,9) THEN 'CP' WHEN first_separator>0 AND substr(statement_ref,1,8) IN ('OUR-REF-','OUR-PAY-','OUR-INS-') AND substr(statement_ref,9)=substr(ledger_ref,9) THEN 'OTHER_OUR' ELSE 'UNRELATED' END AS relation FROM parsed) SELECT bank_id, CASE WHEN relation='UNRELATED' THEN 'NO_REFERENCE_LINK' WHEN relation='EXACT' THEN 'EXACT_LEDGER_REFERENCE' WHEN relation='OTHER_OUR' THEN 'UNEXPECTED_OUR_REFERENCE' WHEN second_separator=0 OR coalesce(beneficiary,'')='' OR coalesce(bank_code,'')='' THEN 'MALFORMED_DESCRIPTION' WHEN coalesce(bank_date,'') NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' OR coalesce(date(bank_date,'+0 days'),'')<>bank_date THEN 'INVALID_STATEMENT_DATE' WHEN coalesce(bank_currency,'') NOT GLOB '[A-Z][A-Z][A-Z]' OR bank_currency='ZZZ' THEN 'INVALID_STATEMENT_CURRENCY' WHEN ledger_currency='USD' AND bank_currency='USD' AND instr(ledger_amount,'.')>0 AND length(ledger_amount)-instr(ledger_amount,'.')=2 AND instr(bank_amount,'.')>0 AND length(bank_amount)-instr(bank_amount,'.')>2 AND CAST(bank_amount AS NUMERIC)=CAST(ledger_amount AS NUMERIC) THEN 'EXCESS_AMOUNT_PRECISION' WHEN upper(beneficiary)<>upper(ledger_beneficiary) THEN 'BENEFICIARY_CONFLICT' WHEN bank_account=ledger_account AND upper(bank_code)<>upper(ledger_account) THEN 'DESCRIPTION_BANK_CODE_CONFLICT' ELSE 'NORMAL_CP_REFERENCE' END AS signal FROM classified",
+    "sql_params": [
+      "reference",
+      "currency",
+      "amount",
+      "counterparty",
+      "account"
+    ],
+    "evidence_requirements": [
+      "Quote the complete ledger reference and the statement reference extracted from the first description field. Identify their respective OUR or CP prefixes, reference types, and numeric identifiers without removing leading zeros.",
+      "For an exact reference echo, report that the statement repeats the complete internal ledger reference rather than supplying a CP reference. A second visible bank posting is not required for this dataset's duplicate signal; do not claim that a second posting was observed unless supported by the snapshot.",
+      "For a normal CP reference, demonstrate equality of the complete numeric identifiers. REF, PAY, and INS need not agree between the ledger and statement.",
+      "Preserve the original textual amount and date representations when checking field integrity. In particular, report excess USD decimal precision even when numeric subtraction produces zero, and distinguish invalid calendar dates from valid but differing value dates.",
+      "Check the statement currency for validity, the beneficiary against the ledger counterparty, and the final description field against the expected bank code independently of the structured bank account column.",
+      "Before concluding MATCH, verify the actual amount, currency, date, account, beneficiary, and bank code, and investigate competing postings or reference reuse. A normal reference relationship alone does not establish settlement.",
+      "Treat unlinked references and unfamiliar OUR-reference combinations as requiring separate investigation rather than automatically assigning a duplicate or corruption verdict."
+    ],
+    "interpretations": [
+      {
+        "signal": "EXACT_LEDGER_REFERENCE",
+        "meaning": "The statement repeats the ledger's complete OUR reference. Under the observed reconciliation convention this is a duplicate indicator, even if all financial fields agree and only one bank row is visible.",
+        "suggested_exception_type": "DUPLICATE"
+      },
+      {
+        "signal": "NORMAL_CP_REFERENCE",
+        "meaning": "The statement uses an expected CP reference and preserves the ledger's numeric identifier. The reference relationship is normal even when the REF, PAY, or INS component differs. Other reconciliation checks remain necessary.",
+        "suggested_exception_type": null
+      },
+      {
+        "signal": "NO_REFERENCE_LINK",
+        "meaning": "The statement reference does not establish a link through either a complete ledger-reference echo or the recognized shared-identifier convention. This skill supplies no classification for that row.",
+        "suggested_exception_type": null
+      },
+      {
+        "signal": "UNEXPECTED_OUR_REFERENCE",
+        "meaning": "The statement shares the numeric identifier but uses a different OUR reference type. This is neither an exact duplicate echo nor the established CP settlement pattern; inspect the source records before classifying it.",
+        "suggested_exception_type": null
+      },
+      {
+        "signal": "MALFORMED_DESCRIPTION",
+        "meaning": "A linked CP reference is present, but the expected beneficiary or bank-code portion of the statement description is missing or malformed.",
+        "suggested_exception_type": "FIELD_CORRUPTION"
+      },
+      {
+        "signal": "INVALID_STATEMENT_DATE",
+        "meaning": "The CP reference links the bank row to the ledger, but the statement date is malformed or is not a valid calendar date.",
+        "suggested_exception_type": "FIELD_CORRUPTION"
+      },
+      {
+        "signal": "INVALID_STATEMENT_CURRENCY",
+        "meaning": "The CP reference links the bank row to the ledger, but the statement currency is malformed or uses the observed invalid placeholder ZZZ. This is not evidence of a legitimate FX conversion.",
+        "suggested_exception_type": "FIELD_CORRUPTION"
+      },
+      {
+        "signal": "EXCESS_AMOUNT_PRECISION",
+        "meaning": "The linked USD statement amount has more than two decimal places despite a two-decimal ledger amount and numerical equality. The anomalous raw representation is a field-integrity problem, not a clean amount match.",
+        "suggested_exception_type": "FIELD_CORRUPTION"
+      },
+      {
+        "signal": "BENEFICIARY_CONFLICT",
+        "meaning": "The CP reference preserves the ledger identifier, but the beneficiary in the description differs from the ledger counterparty.",
+        "suggested_exception_type": "BENEFICIARY_MISMATCH"
+      },
+      {
+        "signal": "DESCRIPTION_BANK_CODE_CONFLICT",
+        "meaning": "The CP reference links the payment and the structured account agrees, but the bank code in the final description field differs from the expected ledger account or bank code.",
+        "suggested_exception_type": "COUNTERPARTY_MISMATCH"
+      }
+    ],
+    "rationale": "The reviewer consistently classified verbatim OUR-reference echoes as duplicates despite agreement on every other field and the absence of another visible posting. Confirmed ordinary settlements instead used CP-prefixed references with the same zero-padded numeric identifier, including cases where the reference type changed. The corrections also show that a normal CP relationship establishes payment identity rather than proving a clean match: excess monetary precision, invalid dates or currencies, and conflicting beneficiary or bank-code fields remain independently significant. The skill therefore distinguishes reference identity from settlement validity and preserves raw statement representations that numeric comparison would conceal."
+  },
+  "focus": "How the ledger reference relates to the statement reference in the bank description, and what that relationship says about whether the bank row is a normal settlement of the ledger row, a duplicate, or a data problem.",
+  "sources": {
+    "reviewer": "simulated (TRAIN answer key)",
+    "split": "train",
+    "learn_task_ids": [
+      "recon-002657",
+      "recon-000864",
+      "recon-002447",
+      "recon-001704",
+      "recon-002035",
+      "recon-000231",
+      "recon-003178",
+      "recon-002415",
+      "recon-001041",
+      "recon-002877",
+      "recon-001078",
+      "recon-001439",
+      "recon-002331",
+      "recon-003295",
+      "recon-003821",
+      "recon-001035",
+      "recon-001826",
+      "recon-002762",
+      "recon-000356",
+      "recon-001668"
+    ],
+    "mistakes": 8
+  },
+  "tests": {
+    "static_errors": [],
+    "positive": [
+      {
+        "task_id": "recon-001893",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003256",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002300",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001992",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001062",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003477",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001944",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000334",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002010",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002056",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002094",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000207",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002617",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001689",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001236",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002420",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003133",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003071",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002522",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000915",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_LEDGER_REFERENCE",
+        "error": null,
+        "passed": true
+      }
+    ],
+    "counterexample": [
+      {
+        "task_id": "recon-000158",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001202",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003517",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000957",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000452",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002712",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002996",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001290",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002983",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FIELD_CORRUPTION"
+        },
+        "suggested": "FIELD_CORRUPTION",
+        "signals": "EXCESS_AMOUNT_PRECISION",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-002715",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FIELD_CORRUPTION"
+        },
+        "suggested": "FIELD_CORRUPTION",
+        "signals": "EXCESS_AMOUNT_PRECISION",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-002049",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FIELD_CORRUPTION"
+        },
+        "suggested": "FIELD_CORRUPTION",
+        "signals": "INVALID_STATEMENT_DATE",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-000951",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "BENEFICIARY_MISMATCH"
+        },
+        "suggested": "BENEFICIARY_MISMATCH",
+        "signals": "BENEFICIARY_CONFLICT",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-002560",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "BENEFICIARY_MISMATCH"
+        },
+        "suggested": "BENEFICIARY_MISMATCH",
+        "signals": "BENEFICIARY_CONFLICT",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-003187",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "COUNTERPARTY_MISMATCH"
+        },
+        "suggested": "COUNTERPARTY_MISMATCH",
+        "signals": "DESCRIPTION_BANK_CODE_CONFLICT",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-003924",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "COUNTERPARTY_MISMATCH"
+        },
+        "suggested": "COUNTERPARTY_MISMATCH",
+        "signals": "DESCRIPTION_BANK_CODE_CONFLICT",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-000511",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "AMOUNT_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001770",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "AMOUNT_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000421",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "PARTIAL_MATCH"
+        },
+        "suggested": "BENEFICIARY_MISMATCH",
+        "signals": "BENEFICIARY_CONFLICT",
+        "error": null,
+        "passed": false
+      },
+      {
+        "task_id": "recon-003213",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "VALUE_DATE_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000855",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FX_CONVERSION_ERROR"
+        },
+        "suggested": null,
+        "signals": "NORMAL_CP_REFERENCE",
+        "error": null,
+        "passed": true
+      }
+    ],
+    "positive_pass_rate": 1.0,
+    "counterexample_pass_rate": 0.6,
+    "passed": false
+  },
+  "writer": {
+    "model": "gpt-6.3-astra",
+    "settings": {
+      "model": "gpt-6.3-astra",
+      "reasoning_effort": "medium",
+      "price_input": 8.0,
+      "price_cached_input": 0.4,
+      "price_output": 40.0
+    },
+    "usage": {
+      "input_tokens": 7367,
+      "cached_input_tokens": 0,
+      "output_tokens": 1760,
+      "reasoning_tokens": 21
+    },
+    "latency_s": 24.733,
+    "cost_usd": 0.129336
+  },
+  "investigator_cost_usd": 0.281127,
+  "tests_superseded": {
+    "reason": "tester bug: static check matched across literals (fixed)",
+    "static_errors": 18
+  },
+  "rejected_by": "suren",
+  "rejection_reason": "Out of scope: added 7 field-integrity/beneficiary/bank-code signals learned from 6 examples, with dataset-specific literals (e.g. 'ZZZ'); one real error on held-out counterexamples (PARTIAL_MATCH called BENEFICIARY_MISMATCH, which the policy turns into reject); counterexamples 12/20 under the strict 'stay silent' rule. Replaced by a v2 limited to reference signals.",
+  "rejected_at": "2026-12-20T07:33:42+00:00"
+}

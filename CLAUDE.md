@@ -18,10 +18,12 @@ app/
   review/     human review screen for agent suggestions (Flask), not the /review-transactions page
               pages: / (suggestions), /item/<id> (approve/reject), /audit (log)
   agent/      investigator agent (OpenAI Responses API, SQL snapshot per item)
+  skills/     Stage C: learn skills from simulated-reviewer corrections (TRAIN)
   db.py       append-only SQLite audit log (stdlib sqlite3)
 bot/          Robot Framework bot (reconcile.robot + README)
 data/         seed data; data/raw/ is git-ignored
 tests/        pytest tests
+skills/       versioned skills (<name>/v<N>.json: draft|tested|active|rejected)
 output/       bot logs/screenshots (git-ignored)
 ```
 
@@ -45,12 +47,16 @@ python -m app.bank reset  # clean state: deletes output/bot_results.json
 robot --outputdir output bot/reconcile.robot   # the rule-based bot (site must be running);
                                                # HEADLESS=false to watch, BASE_URL=... for another server
 
-python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004]
+python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004] [--no-skills]
                           # investigator on every item (needs OPENAI_API_KEY in .env and
                           # output/bot_results.json); writes output/agent_results.json + agent_trace.jsonl
 python -m app.agent.report [--scratchpad L-004] [--compare A.json B.json ...]
                           # scoring step: the only agent step that reads answer_key.csv
 
+python -m app.skills draft reference-convention [--reuse-corrections]   # Stage C: TRAIN cases ->
+                          # investigator -> simulated reviewer -> skill writer -> held-out tests
+python -m app.skills show reference-convention     # newest version, SQL, and test results
+python -m app.skills approve|reject reference-convention N --by NAME [--reason ...]   # user only
 python -m app.review import  # bot results + agent suggestions -> output/audit.db (safe to rerun)
 python -m app.review         # human review screen on http://127.0.0.1:5002 (REVIEW_PORT to change)
 ```

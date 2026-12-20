@@ -442,3 +442,45 @@ In the D21 runs, L-007 was correctly called MISSING_MESSAGE but escalated becaus
 "the bank posting" as blocking evidence. For MISSING_MESSAGE the absent bank row *is* the finding, so
 `route()` ignores blocking evidence for that type (it is still shown to the reviewer). To keep this
 safe, validation rejects a MISSING_MESSAGE answer that also lists matched bank rows.
+
+## D24: Stage C pipeline and the first skill draft (2026-12-19)  DRAFT, not active
+
+Implements D16 in `app/skills/` (`python -m app.skills draft|show|approve`). Per skill: TRAIN cases
+(never demo items, never eval) -> investigator -> simulated reviewer (TRAIN answer key) ->
+skill writer `gpt-6.3-astra` -> Python tests on held-out TRAIN cases: about 20 positives and 20
+counterexamples (changed from 1+1 at the user's request). Skills live in `skills/<name>/v<N>.json`;
+`approve` refuses any version that did not pass every test, and only the user runs it.
+
+First draft, `reference-convention` v1: learned from 20 TRAIN cases (8 investigator mistakes:
+6 DUPLICATE called MATCH, 1 FIELD_CORRUPTION and 1 COUNTERPARTY_MISMATCH called MATCH).
+Held-out: positives 20/20 (DUPLICATE). Counterexamples 12/20 under the current rule ("the skill
+must stay silent"); 7 of the 8 failures were correct non-duplicate classifications, 1 was wrong
+(PARTIAL_MATCH called BENEFICIARY_MISMATCH). A tester bug (static check matching across literals)
+was fixed and v1 re-scored without a model call. Cost: investigator $0.28, writer $0.13.
+
+## D25: Skill v2 and how skills reach the investigator (2026-12-19)
+
+**v1 rejected** (kept in `skills/reference-convention/v1.json` with the reason): out of scope (7 extra
+field-integrity, beneficiary, and bank-code signals from 6 examples, dataset-specific literals like
+'ZZZ'), and one real held-out error (PARTIAL_MATCH called BENEFICIARY_MISMATCH).
+
+**v2** (user decision): reference signals only, strict "stay silent" rule for counterexamples, same
+20 corrections reused (`--reuse-corrections`, writer call only, $0.10). Held-out: positives 20/20,
+counterexamples 20/20, no hard-coded values. Status `tested`; it becomes `active` only when the
+user runs `python -m app.skills approve reference-convention 2 --by <name>`.
+
+**Integration** (`app/agent/skills.py`): `run.py` loads the newest *active* version of each skill;
+Python runs its applicability SQL on the item's snapshot; an applicable skill is added to the case
+message as a hint (purpose, SQL with parameters already bound, signal meanings, evidence
+requirements). The investigator runs it through `query_case` (it counts against the budget) and can
+still write its own queries. The result records which skills were given (`skills`). `--no-skills`
+turns them off for the Stage D with/without comparison.
+
+**v2 approved by Suren (2026-12-20) and active.** Demo rerun with the skill (`output/runs/d25-skill-run1.json`)
+vs. without (`d22-run1.json`): all fields right 11/13 -> 13/13. L-004 MATCH -> DUPLICATE (correct),
+L-008 FIELD_CORRUPTION -> MATCH (correct); the other 11 items unchanged; cost about the same ($0.23).
+**How it was used:** the skill was given to the 8 items with OUR- references, but the investigator never
+ran the skill SQL verbatim; it took the rule (statement reference = first description segment; exact
+OUR echo = duplicate; CP + same number = normal) into its own queries and reasoning. So the gain came
+from the skill as guidance, and the skill's tested SQL is not what Python checked for these answers.
+One run, 13 items: not yet evidence of stability (Stage D measures it on TRAIN with and without skills).

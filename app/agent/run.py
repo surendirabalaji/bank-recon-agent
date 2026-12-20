@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 
 from app.agent import config
 from app.agent.investigate import Investigation
+from app.agent.skills import applicable, load_active
 from app.agent.snapshot import BANK_COLUMNS, LEDGER_COLUMNS, build_snapshot, read_rows
 
 
@@ -23,7 +24,8 @@ def load_statuses(path):
     return {r["ledger_id"]: r["status"] for r in json.loads(Path(path).read_text())}
 
 
-def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, ids=None):
+def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, ids=None,
+                    active_skills=()):
     ledger = read_rows(ledger_csv, LEDGER_COLUMNS)
     bank = read_rows(bank_csv, BANK_COLUMNS)
     statuses = load_statuses(bot_results)
@@ -36,7 +38,8 @@ def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, i
         start = time.monotonic()
         inv = Investigation(provider, target, status, path, tables, config.BUDGET[status],
                             {"max_rows": config.MAX_ROWS, "seconds": config.QUERY_SECONDS},
-                            config.ESCALATION_THRESHOLD)
+                            config.ESCALATION_THRESHOLD,
+                            skills=applicable(active_skills, target, path))
         result = inv.run()
         yield {"ledger_id": target["id"], "rpa_status": status, "snapshot": str(path),
                "latency_s": round(time.monotonic() - start, 3), **result}, inv.items
@@ -47,6 +50,7 @@ def main():
     parser.add_argument("--model", default=config.ROLES["investigator"], choices=sorted(config.MODELS))
     parser.add_argument("--limit", type=int, help="investigate only the first N items")
     parser.add_argument("--only", nargs="*", help="investigate only these ledger ids")
+    parser.add_argument("--no-skills", action="store_true", help="ignore active skills (for comparisons)")
     args = parser.parse_args()
 
     load_dotenv()  # OPENAI_API_KEY; read by the OpenAI client, never logged
@@ -61,8 +65,10 @@ def main():
     results = []
     Path(config.TRACE_PATH).parent.mkdir(parents=True, exist_ok=True)
     with open(config.TRACE_PATH, "w") as trace:
+        skills = [] if args.no_skills else load_active()
+        print(f"Active skills: {[f'{s['name']} v{s['version']}' for s in skills] or 'none'}")
         for result, items in investigate_all(provider, config.LEDGER_CSV, config.BANK_CSV,
-                                             config.BOT_RESULTS, config.SNAPSHOT_DIR, ids):
+                                             config.BOT_RESULTS, config.SNAPSHOT_DIR, ids, skills):
             results.append(result)
             trace.write(json.dumps({"ledger_id": result["ledger_id"], "items": items,
                                     "calls": result["calls"]}) + "\n")

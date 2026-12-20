@@ -9,6 +9,7 @@ import json
 from pydantic import ValidationError
 
 from app.agent.prompts import INSTRUCTIONS, case_message
+from app.agent.skills import skill_text
 from app.agent.provider import estimate_cost
 from app.agent.sandbox import run_query
 from app.agent.policy import load_policy
@@ -32,7 +33,7 @@ def escalation(missing):
 
 class Investigation:
     def __init__(self, provider, target, rpa_status, snapshot_path, tables, budget, limits,
-                 threshold=None, policy=None):
+                 threshold=None, policy=None, skills=()):
         self.provider = provider
         self.threshold = threshold  # confidence cutoff for escalation; None until Stage D (D17)
         self.policy = policy if policy is not None else load_policy()  # type -> resolution (D22)
@@ -46,7 +47,9 @@ class Investigation:
         self.queries_used = 0
         self.scratchpad = []
         self.calls = []
-        self.items = [{"role": "user", "content": case_message(target, rpa_status, budget)}]
+        self.skills = [f"{s['name']} v{s['version']}" for s in skills]  # recorded for the audit
+        texts = [skill_text(s, target) for s in skills]
+        self.items = [{"role": "user", "content": case_message(target, rpa_status, budget, texts)}]
 
     def ask(self, tools_on):
         reply = self.provider.respond(
@@ -122,4 +125,5 @@ class Investigation:
                           "amount_checks": [], "raw_reason": None}
 
         return {**result, "validation_notes": notes, "queries_used": self.queries_used,
-                "budget": self.budget, "scratchpad": self.scratchpad, "calls": self.calls}
+                "budget": self.budget, "skills": self.skills, "scratchpad": self.scratchpad,
+                "calls": self.calls}

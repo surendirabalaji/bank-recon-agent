@@ -41,17 +41,17 @@ class OpenAIProvider:
 
     def respond(self, *, instructions, input_items, tools, text_format, tool_choice):
         start = time.monotonic()
+        tool_args = ({"tools": tools, "tool_choice": tool_choice, "parallel_tool_calls": False}
+                     if tools else {})  # the skill writer calls without tools
         response = self.client.responses.create(
             model=self.config.model,
             instructions=instructions,
             input=input_items,
-            tools=tools,
-            tool_choice=tool_choice,
-            parallel_tool_calls=False,
             text={"format": text_format},
             reasoning={"effort": self.config.reasoning_effort},
             store=False,  # nothing kept server-side; reasoning is passed back encrypted instead
             include=["reasoning.encrypted_content"],
+            **tool_args,
         )
         latency = time.monotonic() - start
         items = [item.model_dump(mode="json", exclude_none=True) for item in response.output]

@@ -34,10 +34,14 @@ Answer rules:
 """
 
 
-def case_message(target, rpa_status, budget):
-    """The per-item user message: the target row, the bot's status, and the budget."""
+def case_message(target, rpa_status, budget, skill_texts=()):
+    """The per-item user message: the target row, the bot's status, the budget, applicable skills."""
     fields = "\n".join(f"  {k}: {v}" for k, v in target.items())
     focus = ("Short check: beneficiary name, value date, duplicate reference."
              if rpa_status == "Verified" else "Full investigation.")
-    return (f"Target ledger row:\n{fields}\n\nBot status: {rpa_status}\n"
+    text = (f"Target ledger row:\n{fields}\n\nBot status: {rpa_status}\n"
             f"{focus} Query budget: {budget} queries.")
+    if skill_texts:
+        text += ("\n\nApproved skills that apply to this row (use them if helpful; they count against "
+                 "the budget; you may still write your own queries):\n\n" + "\n\n".join(skill_texts))
+    return text
