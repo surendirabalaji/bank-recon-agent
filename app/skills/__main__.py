@@ -2,7 +2,10 @@
 
   python -m app.skills draft reference-convention   build TRAIN cases, run the investigator,
                                                     simulate the reviewer, draft + test a skill
-  python -m app.skills show reference-convention    print the newest version and its test results
+  python -m app.skills show reference-convention [N]  print the newest (or Nth) version and its tests
+  python -m app.skills retest reference-convention N  rerun its held-out Python tests (no model calls)
+  python -m app.skills agent-test reference-convention N [--cap 0.25]   held-out agent test (D29):
+                                                    with vs without the skill, flags must not vanish
   python -m app.skills approve reference-convention 1 --by NAME   activate a tested version (user only)
 
 Skills are stored in skills/<name>/v<N>.json. A draft is never used by the investigator until a
@@ -44,6 +47,8 @@ SKILL_SPECS = {
                             "COUNTERPARTY_MISMATCH": 2, "AMOUNT_MISMATCH": 2, "PARTIAL_MATCH": 1,
                             "VALUE_DATE_MISMATCH": 1, "FX_CONVERSION_ERROR": 1},
         "seeds": {"learn": 101, "positives": 202, "counterexamples": 303},
+        # D29: the agent's answer, not just the skill's signal, must keep flagging these types.
+        "agent_tests": {"types": {"COUNTERPARTY_MISMATCH": 4, "FIELD_CORRUPTION": 4}, "seed": 505},
     },
 }
 
@@ -52,24 +57,110 @@ def versions(name):
     return sorted(SKILLS_DIR.glob(f"{name}/v*.json"), key=lambda p: int(p.stem[1:]))
 
 
-def draft(name, reuse_corrections=False):
-    from app.agent.provider import OpenAIProvider
-    from app.agent.run import investigate_all
+def build_cases(name):
+    """Write the learning, positive, and counterexample TRAIN cases (same seeds -> same cases).
+
+    Returns (learn, positive, counterexample, used task ids). Python only, no model calls."""
     from app.skills.cases import demo_task_ids, load_train, sample, write_case
 
     spec, work = SKILL_SPECS[name], Path(f"output/skills/{name}")
     train = load_train()
     used = demo_task_ids()
-    learn = sample(train, spec["learn"], spec["seeds"]["learn"], used)
-    used |= {i["task_id"] for i in learn}
-    positives = sample(train, spec["positives"], spec["seeds"]["positives"], used)
-    used |= {i["task_id"] for i in positives}
-    counter = sample(train, spec["counterexamples"], spec["seeds"]["counterexamples"], used)
+    groups = []
+    for group, counts in (("learn", spec["learn"]), ("positive", spec["positives"]),
+                          ("counterexample", spec["counterexamples"])):
+        seed = spec["seeds"]["positives" if group == "positive" else
+                             "counterexamples" if group == "counterexample" else "learn"]
+        items = sample(train, counts, seed, used)
+        used |= {i["task_id"] for i in items}
+        groups.append([write_case(i, work / group / i["task_id"]) for i in items])
+    return (*groups, used)
 
-    def cases(items, group):
-        return [write_case(i, work / group / i["task_id"]) for i in items]
-    learn_cases, pos_cases, counter_cases = cases(learn, "learn"), cases(positives, "positive"), \
-        cases(counter, "counterexample")
+
+def retest(name, version):
+    """Rerun a version's held-out Python tests (no model calls) and store them in its file."""
+    from app.skills.writer import SkillDraft
+
+    path = SKILLS_DIR / name / f"v{version}.json"
+    s = json.loads(path.read_text())
+    _, pos_cases, counter_cases, _ = build_cases(name)
+    skill = SkillDraft.model_validate(s["skill"])
+    s["tests"] = evaluate_skill(skill, pos_cases, counter_cases, SKILL_SPECS[name]["positive_type"],
+                                f"output/skills/{name}/tests")
+    s["status"] = status_after_tests(s)
+    path.write_text(json.dumps(s, indent=2) + "\n")
+    show(name, version)
+
+
+def status_after_tests(s):
+    """tested only when the Python tests and (if the skill has them) the agent tests both passed."""
+    if s.get("status") in ("active", "rejected"):
+        return s["status"]
+    agent_ok = s.get("agent_tests", {}).get("passed", not SKILL_SPECS.get(s["name"], {}).get("agent_tests"))
+    return "tested" if s["tests"]["passed"] and agent_ok else "draft"
+
+
+def agent_test(name, version, cap):
+    """Held-out agent test (D29): on TRAIN cases of the flag types, does the investigator's answer
+    still flag the problem with the skill? Each case runs with and without the skill; the test fails
+    if any case is flagged without the skill but called MATCH with it (the skill suppressed a flag)."""
+    from app.agent.provider import OpenAIProvider
+    from app.agent.run import investigate_all
+    from app.skills.cases import load_train, sample, write_case
+    from app.stage_d.__main__ import calibration_items
+
+    spec, work = SKILL_SPECS[name]["agent_tests"], Path(f"output/skills/{name}/agent_tests")
+    path = SKILLS_DIR / name / f"v{version}.json"
+    s = json.loads(path.read_text())
+    train = load_train()
+    _, _, _, used = build_cases(name)
+    used |= {i["task_id"] for i in calibration_items(train)}  # keep Stage D calibration cases separate
+    items = sample(train, spec["types"], spec["seed"], used)
+    provider = OpenAIProvider(config.MODELS[config.ROLES["investigator"]])
+    rows, spent, worst = [], 0.0, 0.04
+    for item in items:
+        case = write_case(item, work / item["task_id"])
+        d = case["dir"]
+        row = {"task_id": item["task_id"], "expected": case["expected"]["exception_type"]}
+        for label, skills in (("with_skill", [s]), ("without_skill", [])):
+            saved = Path(d) / f"{label}.v{version}.json"  # resumable: a finished run is never paid twice
+            if saved.exists():
+                run = json.loads(saved.read_text())
+            else:
+                if spent + 1.5 * worst > cap:
+                    sys.exit(f"Spend cap ${cap:.2f} reached after ${spent:.4f}; rerun to resume (finished runs "
+                             f"are kept in {work}).")
+                result, _ = next(investigate_all(provider, f"{d}/ledger.csv", f"{d}/bank.csv", f"{d}/bot.json",
+                                                 f"{d}/{label}", active_skills=skills, threshold=None))
+                run = {"answer": result["answer"], "cost_usd": sum(c["cost_usd"] for c in result["calls"])}
+                saved.write_text(json.dumps(run))
+                spent += run["cost_usd"]
+                worst = max(worst, run["cost_usd"])
+            a = run["answer"]
+            row[label] = a["exception_type"] or a["verdict"]
+        row["suppressed"] = row["without_skill"] != "MATCH" and row["with_skill"] == "MATCH"
+        rows.append(row)
+        print(f"  {row['task_id']:14} {row['expected']:22} with skill {row['with_skill']:22} "
+              f"without {row['without_skill']:22} {'SUPPRESSED' if row['suppressed'] else ''}  ${spent:.4f}",
+              flush=True)
+    flagged = sum(r["with_skill"] != "MATCH" for r in rows)
+    s["agent_tests"] = {"cases": rows, "flagged_with_skill": flagged,
+                        "flagged_without_skill": sum(r["without_skill"] != "MATCH" for r in rows),
+                        "suppressed": sum(r["suppressed"] for r in rows),
+                        "passed": not any(r["suppressed"] for r in rows), "cost_usd_this_call": round(spent, 6),
+                        "rule": "fail if any held-out case is flagged without the skill but MATCH with it"}
+    s["status"] = status_after_tests(s)
+    path.write_text(json.dumps(s, indent=2) + "\n")
+    print(f"Flagged with skill {flagged}/{len(rows)}, without {s['agent_tests']['flagged_without_skill']}"
+          f"/{len(rows)}, suppressed {s['agent_tests']['suppressed']}. Passed: {s['agent_tests']['passed']}. "
+          f"Status: {s['status']}. Cost ${spent:.4f}")
+
+
+def draft(name, reuse_corrections=False):
+    from app.agent.provider import OpenAIProvider
+    from app.agent.run import investigate_all
+    spec, work = SKILL_SPECS[name], Path(f"output/skills/{name}")
+    learn_cases, pos_cases, counter_cases, _ = build_cases(name)
 
     # 1. Investigator on the learning cases (it sees only the case files, never the labels).
     # --reuse-corrections: same seeds give the same cases, so reuse the saved reviewer records.
@@ -112,8 +203,8 @@ def draft(name, reuse_corrections=False):
     show(name)
 
 
-def show(name):
-    path = versions(name)[-1]
+def show(name, version=None):
+    path = SKILLS_DIR / name / f"v{version}.json" if version else versions(name)[-1]
     s = json.loads(path.read_text())
     k, t = s["skill"], s["tests"]
     print(f"\n{s['name']} v{s['version']}  status: {s['status']}  ({path})")
@@ -124,7 +215,7 @@ def show(name):
     print(f"\nSkill SQL (params {k['sql_params']}):\n{k['sql']}")
     print("\nSignals:")
     for i in k["interpretations"]:
-        print(f"  {i['signal']:28} -> {i['suggested_exception_type'] or 'normal (no exception)':22} {i['meaning']}")
+        print(f"  {i['signal']:28} -> {i['suggested_exception_type'] or 'no type implied':22} {i['meaning']}")
     print("\nEvidence requirements:\n  - " + "\n  - ".join(k["evidence_requirements"]))
     print(f"\nRationale: {k['rationale']}")
     print(f"\nHeld-out tests: positives {t['positive_pass_rate']:.0%} ({len(t['positive'])}), "
@@ -136,8 +227,15 @@ def show(name):
                 print(f"  FAIL {kind:14} {r['task_id']:14} expected "
                       f"{r['expected']['exception_type'] or r['expected']['verdict']}, "
                       f"skill said {r['suggested']}, signals {r['signals']} {r['error'] or ''}")
-    print(f"\nCost: writer ${s['writer']['cost_usd']:.4f} ({s['writer']['model']}), "
-          f"investigator ${s['investigator_cost_usd']:.4f}")
+    if s.get("agent_tests"):
+        a = s["agent_tests"]
+        print(f"Agent test: flagged with skill {a['flagged_with_skill']}/{len(a['cases'])}, without "
+              f"{a['flagged_without_skill']}/{len(a['cases'])}, suppressed {a['suppressed']}, passed {a['passed']}")
+    if s.get("writer"):
+        print(f"\nCost: writer ${s['writer']['cost_usd']:.4f} ({s['writer']['model']}), "
+              f"investigator ${s['investigator_cost_usd']:.4f}")
+    else:
+        print(f"\nWritten by hand: {s.get('author', '')}")
 
 
 def approve(name, version, by):
@@ -145,6 +243,8 @@ def approve(name, version, by):
     s = json.loads(path.read_text())
     if not s["tests"]["passed"]:
         sys.exit(f"{name} v{version} did not pass all held-out tests; not activated.")
+    if SKILL_SPECS.get(name, {}).get("agent_tests") and not s.get("agent_tests", {}).get("passed"):
+        sys.exit(f"{name} v{version} has no passing held-out agent test (agent-test); not activated.")
     s |= {"status": "active", "approved_by": by,
           "approved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     path.write_text(json.dumps(s, indent=2) + "\n")
@@ -168,7 +268,16 @@ def main():
     d.add_argument("name", choices=sorted(SKILL_SPECS))
     d.add_argument("--reuse-corrections", action="store_true",
                    help="reuse output/skills/<name>/corrections.json instead of rerunning the investigator")
-    sub.add_parser("show").add_argument("name", choices=sorted(SKILL_SPECS))
+    sh = sub.add_parser("show")
+    sh.add_argument("name", choices=sorted(SKILL_SPECS))
+    sh.add_argument("version", type=int, nargs="?")
+    rt = sub.add_parser("retest")
+    rt.add_argument("name", choices=sorted(SKILL_SPECS))
+    rt.add_argument("version", type=int)
+    at = sub.add_parser("agent-test")
+    at.add_argument("name", choices=sorted(SKILL_SPECS))
+    at.add_argument("version", type=int)
+    at.add_argument("--cap", type=float, default=0.25, help="USD limit for this test")
     for cmd in ("approve", "reject"):
         a = sub.add_parser(cmd)
         a.add_argument("name", choices=sorted(SKILL_SPECS))
@@ -178,7 +287,9 @@ def main():
             a.add_argument("--reason", required=True)
     args = parser.parse_args()
     load_dotenv()
-    {"draft": lambda: draft(args.name, args.reuse_corrections), "show": lambda: show(args.name),
+    {"draft": lambda: draft(args.name, args.reuse_corrections), "show": lambda: show(args.name, args.version),
+     "retest": lambda: retest(args.name, args.version),
+     "agent-test": lambda: agent_test(args.name, args.version, args.cap),
      "approve": lambda: approve(args.name, args.version, args.by),
      "reject": lambda: reject(args.name, args.version, args.by, args.reason)}[args.command]()
 

@@ -51,9 +51,19 @@ def test_blocking_evidence_escalates_but_keeps_proposal_and_confidence(tmp_path)
         ("escalate", "auto-adjust", "blocking_evidence", 0.8)
 
 
-def test_threshold_escalates_low_confidence(tmp_path):
-    a = run(tmp_path, [QUERY, final(FEE_ANSWER)], threshold=0.9)[0]["answer"]
-    assert (a["resolution"], a["escalation_reason"]) == ("escalate", "below_threshold")
+def test_threshold_escalates_a_low_routing_score(tmp_path):
+    # 1 query of 8 (coverage 0.125), valid, no skill conflict, fee difference agrees: score 0.78
+    result = run(tmp_path, [QUERY, final(FEE_ANSWER)], threshold=0.9)[0]
+    a = result["answer"]
+    assert (a["resolution"], a["escalation_reason"], a["score"]) == ("escalate", "below_threshold", 0.7812)
+    assert result["score_parts"] == {"validation": 1.0, "skill_agreement": 1.0, "query_coverage": 0.125,
+                                     "sum_check": 1.0}
+
+
+def test_model_confidence_no_longer_routes(tmp_path):
+    low = FEE_ANSWER | {"confidence": 0.05}
+    a = run(tmp_path, [QUERY, final(low)], threshold=0.7)[0]["answer"]
+    assert (a["escalation_reason"], a["confidence"]) == (None, 0.05)
 
 
 def test_resolution_comes_from_the_policy_table_not_the_model(tmp_path):

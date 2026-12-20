@@ -72,8 +72,10 @@ python -m app.agent.report [--scratchpad L-004] [--compare A.json B.json ...]
 python -m app.skills draft reference-convention [--reuse-corrections]   # Stage C: TRAIN cases ->
                           # investigator -> simulated reviewer -> skill writer -> held-out tests
 python -m app.skills show reference-convention     # newest version, SQL, and test results
+python -m app.skills retest reference-convention N        # held-out Python tests, no model calls
+python -m app.skills agent-test reference-convention N [--cap 0.25]  # D29: skill must not suppress flags
 python -m app.skills approve|reject reference-convention N --by NAME [--reason ...]   # user only
-python -m app.stage_d calibrate|eval|bot|judge|report [--cap 6]   # Stage D (D28): TRAIN calibration,
+python -m app.stage_d calibrate|eval|bot|judge|report|calibrate-score|rerun [--cap 6]   # Stage D (D28): TRAIN calibration,
                           # EVAL with/without skills, rules-only bot, blinded judge; results in data/stage_d/
 python -m app.review import  # bot results + agent suggestions -> output/audit.db (safe to rerun)
 python -m app.review         # home page (/), review queue (/review), audit log (/audit) on :5002

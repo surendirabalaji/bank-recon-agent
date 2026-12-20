@@ -124,14 +124,16 @@ def paired_difference(pairs, pop_weight, metric, reps=2000):
 
 
 def calibrate(points, target):
-    """Lowest confidence threshold at which kept answers are >= target correct.
+    """Lowest threshold at which kept answers are >= target correct (D28: confidence; D29: score).
 
-    points: [(confidence, correct)] for answers not already escalated for another uncertain reason.
-    An answer is kept when confidence >= threshold (route() escalates confidence < threshold).
-    Returns None if no threshold reaches the target.
+    points: [(value, correct, weight)] for answers not already escalated for another uncertain
+    reason; weight is the population weight (1 for a plain count). An answer is kept when
+    value >= threshold. Returns None if no threshold reaches the target.
     """
-    for t in sorted({c for c, _ in points}):
-        kept = [ok for c, ok in points if c >= t]
-        if sum(kept) / len(kept) >= target:
-            return {"threshold": t, "kept": len(kept), "accuracy": sum(kept) / len(kept)}
+    for t in sorted({v for v, _, _ in points}):
+        kept = [(ok, w) for v, ok, w in points if v >= t]
+        accuracy = sum(w for ok, w in kept if ok) / sum(w for _, w in kept)
+        if accuracy >= target:
+            return {"threshold": t, "kept": len(kept), "kept_weight": sum(w for _, w in kept),
+                    "accuracy": accuracy}
     return None

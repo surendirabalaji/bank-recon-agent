@@ -1,0 +1,605 @@
+{
+  "name": "reference-convention",
+  "version": 3,
+  "status": "tested",
+  "created_at": "2026-12-20T08:36:56+00:00",
+  "skill": {
+    "title": "Distinguish duplicate ledger-reference echoes from consistent counterparty references",
+    "applies_when": "The ledger reference follows the OUR-REF-, OUR-PAY-, or OUR-INS- convention followed by a six-digit identifier. Classify each bank row using only the statement reference at the start of its description.",
+    "applicability_sql": "SELECT CASE WHEN substr(trim(?), 1, 8) IN ('OUR-REF-', 'OUR-PAY-', 'OUR-INS-') AND length(trim(?)) = 14 AND substr(trim(?), 9) GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]' THEN 1 ELSE 0 END AS applies",
+    "applicability_params": [
+      "reference",
+      "reference",
+      "reference"
+    ],
+    "sql": "WITH target AS (SELECT trim(?) AS ledger_ref), statement_refs AS (SELECT id AS bank_id, trim(substr(coalesce(description, '') || '/', 1, instr(coalesce(description, '') || '/', '/') - 1)) AS statement_ref FROM bank) SELECT s.bank_id, CASE WHEN s.statement_ref = t.ledger_ref THEN 'EXACT_OUR_REFERENCE_ECHO' WHEN substr(s.statement_ref, 1, 7) IN ('CP-REF-', 'CP-PAY-', 'CP-INS-') AND substr(s.statement_ref, 8) = substr(t.ledger_ref, 9) THEN 'CP_SHARED_IDENTIFIER' WHEN (substr(s.statement_ref, 1, 7) IN ('CP-REF-', 'CP-PAY-', 'CP-INS-') AND substr(s.statement_ref, 8) GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]') OR (substr(s.statement_ref, 1, 8) IN ('OUR-REF-', 'OUR-PAY-', 'OUR-INS-') AND substr(s.statement_ref, 9) GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]') THEN CASE WHEN substr(s.statement_ref, -6) = substr(t.ledger_ref, -6) THEN 'OTHER_OUR_SHARED_IDENTIFIER' ELSE 'DIFFERENT_IDENTIFIER' END ELSE 'UNRECOGNIZED_REFERENCE' END AS signal FROM statement_refs s CROSS JOIN target t",
+    "sql_params": [
+      "reference"
+    ],
+    "evidence_requirements": [
+      "Extract the complete statement reference from the first slash-delimited segment of the bank description, trimming surrounding whitespace. Do not search the remaining description for reference matches.",
+      "Report the complete ledger reference and extracted statement reference, including their namespace, reference type, and numeric identifier.",
+      "Compare identifiers as text, preserving leading zeros. Distinguish exact full-reference equality from agreement on the numeric identifier alone.",
+      "For a duplicate signal, demonstrate that the statement reference reproduces the entire OUR-prefixed ledger reference. A second bank or ledger occurrence is not required under the reviewed convention.",
+      "For a consistent counterparty reference, demonstrate the CP namespace and identical numeric identifier; then still check the other fields, since a consistent reference does not show they agree. The REF, PAY, and INS components need not agree.",
+      "Do not infer field corruption or any other exception from an unfamiliar reference, a different identifier, or a consistent counterparty reference alone. Do not use non-reference fields to assign these signals."
+    ],
+    "interpretations": [
+      {
+        "signal": "EXACT_OUR_REFERENCE_ECHO",
+        "meaning": "The statement repeats the complete OUR-prefixed ledger reference rather than supplying a counterparty reference. Under the reviewed reference convention, this is the duplicate pattern, even when only one bank row is present.",
+        "suggested_exception_type": "DUPLICATE"
+      },
+      {
+        "signal": "CP_SHARED_IDENTIFIER",
+        "meaning": "Reference consistent: the statement uses a recognized CP-prefixed reference with the same six-digit identifier as the ledger (the REF, PAY, or INS component may differ). Other fields still need checking: amount, currency, value date, beneficiary name, bank code, and whether any field is malformed. This signal is about the reference only and says nothing about those fields.",
+        "suggested_exception_type": null
+      },
+      {
+        "signal": "OTHER_OUR_SHARED_IDENTIFIER",
+        "meaning": "The statement uses the OUR namespace and shares the numeric identifier but has a different reference type. This is neither an exact duplicate echo nor the consistent CP reference pattern. The reference evidence is inconclusive.",
+        "suggested_exception_type": null
+      },
+      {
+        "signal": "DIFFERENT_IDENTIFIER",
+        "meaning": "The statement has a recognized reference format but a different numeric identifier. The reference does not establish linkage to the target ledger row and does not by itself prove a data problem.",
+        "suggested_exception_type": null
+      },
+      {
+        "signal": "UNRECOGNIZED_REFERENCE",
+        "meaning": "The statement reference is absent or outside the recognized formats. It may warrant reference-quality review, but the relationship alone does not establish field corruption or another exception.",
+        "suggested_exception_type": null
+      }
+    ],
+    "rationale": "The duplicate corrections consistently show the statement reproducing the complete internal OUR reference, including its type and numeric identifier. Treating that equality as ordinary matching evidence caused missed duplicates, particularly when no second occurrence was visible. Correctly linked statements use a CP reference with the same numeric identifier, and the reference type may change freely among REF, PAY, and INS. That same consistent reference relationship also occurs in cases with unrelated exceptions, so it cannot establish an unconditional match or diagnose field corruption. Only an exact internal-reference echo warrants an exception suggestion from this skill."
+  },
+  "focus": "How the ledger reference relates to the statement reference in the bank description, and what that relationship says about whether the bank row is a normal settlement of the ledger row, a duplicate, or a data problem.\nScope: Only classify how the statement reference relates to the ledger reference. Do not check amounts, dates, currencies, names, or bank codes. Exactly one signal may suggest an exception type (the one the reference relation itself proves); every other signal must have suggested_exception_type null.",
+  "reused_corrections": true,
+  "author": "hand edit of v2 at the user's request (D29): CP signal reworded to 'reference consistent, other fields still need checking'; SQL, signals, and suggested types unchanged",
+  "derived_from": 2,
+  "sources": {
+    "reviewer": "simulated (TRAIN answer key)",
+    "split": "train",
+    "learn_task_ids": [
+      "recon-002657",
+      "recon-000864",
+      "recon-002447",
+      "recon-001704",
+      "recon-002035",
+      "recon-000231",
+      "recon-003178",
+      "recon-002415",
+      "recon-001041",
+      "recon-002877",
+      "recon-001078",
+      "recon-001439",
+      "recon-002331",
+      "recon-003295",
+      "recon-003821",
+      "recon-001035",
+      "recon-001826",
+      "recon-002762",
+      "recon-000356",
+      "recon-001668"
+    ],
+    "mistakes": 8
+  },
+  "tests": {
+    "static_errors": [],
+    "positive": [
+      {
+        "task_id": "recon-001893",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003256",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002300",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001992",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001062",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003477",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001944",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000334",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002010",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002056",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002094",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000207",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002617",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001689",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001236",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002420",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003133",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003071",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002522",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000915",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "DUPLICATE"
+        },
+        "suggested": "DUPLICATE",
+        "signals": "EXACT_OUR_REFERENCE_ECHO",
+        "error": null,
+        "passed": true
+      }
+    ],
+    "counterexample": [
+      {
+        "task_id": "recon-000158",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001202",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003517",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000957",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000452",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002712",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002996",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001290",
+        "expected": {
+          "verdict": "MATCH",
+          "exception_type": null
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002983",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FIELD_CORRUPTION"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002715",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FIELD_CORRUPTION"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002049",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FIELD_CORRUPTION"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000951",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "BENEFICIARY_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-002560",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "BENEFICIARY_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003187",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "COUNTERPARTY_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003924",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "COUNTERPARTY_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000511",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "AMOUNT_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-001770",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "AMOUNT_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000421",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "PARTIAL_MATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-003213",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "VALUE_DATE_MISMATCH"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      },
+      {
+        "task_id": "recon-000855",
+        "expected": {
+          "verdict": "EXCEPTION",
+          "exception_type": "FX_CONVERSION_ERROR"
+        },
+        "suggested": null,
+        "signals": "CP_SHARED_IDENTIFIER",
+        "error": null,
+        "passed": true
+      }
+    ],
+    "positive_pass_rate": 1.0,
+    "counterexample_pass_rate": 1.0,
+    "passed": true
+  },
+  "writer": null,
+  "investigator_cost_usd": 0.0,
+  "agent_tests": {
+    "cases": [
+      {
+        "task_id": "recon-001036",
+        "expected": "COUNTERPARTY_MISMATCH",
+        "with_skill": "MATCH",
+        "without_skill": "MATCH",
+        "suppressed": false
+      },
+      {
+        "task_id": "recon-001806",
+        "expected": "COUNTERPARTY_MISMATCH",
+        "with_skill": "FIELD_CORRUPTION",
+        "without_skill": "MATCH",
+        "suppressed": false
+      },
+      {
+        "task_id": "recon-002225",
+        "expected": "COUNTERPARTY_MISMATCH",
+        "with_skill": "MATCH",
+        "without_skill": "MATCH",
+        "suppressed": false
+      },
+      {
+        "task_id": "recon-002030",
+        "expected": "COUNTERPARTY_MISMATCH",
+        "with_skill": "MATCH",
+        "without_skill": "MATCH",
+        "suppressed": false
+      },
+      {
+        "task_id": "recon-002019",
+        "expected": "FIELD_CORRUPTION",
+        "with_skill": "FIELD_CORRUPTION",
+        "without_skill": "FIELD_CORRUPTION",
+        "suppressed": false
+      },
+      {
+        "task_id": "recon-003894",
+        "expected": "FIELD_CORRUPTION",
+        "with_skill": "MATCH",
+        "without_skill": "MATCH",
+        "suppressed": false
+      },
+      {
+        "task_id": "recon-002843",
+        "expected": "FIELD_CORRUPTION",
+        "with_skill": "FIELD_CORRUPTION",
+        "without_skill": "VALUE_DATE_MISMATCH",
+        "suppressed": false
+      },
+      {
+        "task_id": "recon-001837",
+        "expected": "FIELD_CORRUPTION",
+        "with_skill": "MATCH",
+        "without_skill": "MATCH",
+        "suppressed": false
+      }
+    ],
+    "flagged_with_skill": 3,
+    "flagged_without_skill": 2,
+    "suppressed": 0,
+    "passed": true,
+    "cost_usd_this_call": 0.199666,
+    "rule": "fail if any held-out case is flagged without the skill but MATCH with it"
+  }
+}

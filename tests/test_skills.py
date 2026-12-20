@@ -34,7 +34,7 @@ SKILL = SkillDraft(
     evidence_requirements=["the bank description"],
     interpretations=[
         {"signal": "own_ref", "meaning": "our own reference echoed", "suggested_exception_type": "DUPLICATE"},
-        {"signal": "other_ref", "meaning": "normal", "suggested_exception_type": None}],
+        {"signal": "other_ref", "meaning": "a different reference", "suggested_exception_type": None}],
     rationale="test")
 
 
@@ -108,3 +108,29 @@ def test_approve_refuses_a_version_that_failed_tests(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         cli.approve("s", 1, "Ana")
     assert json.loads((tmp_path / "s" / "v1.json").read_text())["status"] == "draft"
+
+
+def test_a_no_type_signal_must_not_read_as_a_match():
+    # D29: v2 said "normal settlement reference"; the agent read it as MATCH and stopped checking.
+    for words in ("This is the normal settlement relationship.", "References match.", "Matched pair."):
+        leaky = SKILL.model_copy(update={"interpretations": [
+            SKILL.interpretations[0], SKILL.interpretations[1].model_copy(update={"meaning": words})]})
+        assert len(static_errors(leaky)) == 1 and "implies a match" in static_errors(leaky)[0]
+    fine = SKILL.model_copy(update={"interpretations": [SKILL.interpretations[0], SKILL.interpretations[1]
+        .model_copy(update={"meaning": "Reference consistent; other fields still need checking (no MISMATCH implied)."})]})
+    assert static_errors(fine) == []
+
+
+def test_approve_needs_a_passing_agent_test_when_the_skill_has_one(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path)
+    (tmp_path / "reference-convention").mkdir()
+    path = tmp_path / "reference-convention" / "v9.json"
+    path.write_text(json.dumps({"name": "reference-convention", "tests": {"passed": True}, "status": "draft",
+                                "agent_tests": {"passed": False}}))
+    with pytest.raises(SystemExit):
+        cli.approve("reference-convention", 9, "Ana")
+    assert cli.status_after_tests(json.loads(path.read_text())) == "draft"
+    path.write_text(json.dumps({"name": "reference-convention", "tests": {"passed": True}, "status": "draft",
+                                "agent_tests": {"passed": True}}))
+    cli.approve("reference-convention", 9, "Ana")
+    assert json.loads(path.read_text())["status"] == "active"

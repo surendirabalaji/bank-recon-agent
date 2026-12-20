@@ -13,6 +13,7 @@ from app.agent.skills import conflicts, evidence_text, run_skill
 from app.agent.provider import estimate_cost
 from app.agent.sandbox import run_query
 from app.agent.policy import load_policy
+from app.agent.score import routing_score
 from app.agent.schema import MODEL_FIELDS, QUERY_TOOL, Answer, answer_format
 from app.agent.validate import route, validate
 
@@ -35,7 +36,7 @@ class Investigation:
     def __init__(self, provider, target, rpa_status, snapshot_path, tables, budget, limits,
                  threshold=None, policy=None, skills=()):
         self.provider = provider
-        self.threshold = threshold  # confidence cutoff for escalation; None until Stage D (D17)
+        self.threshold = threshold  # routing-score cutoff (D29); None = not applied
         self.policy = policy if policy is not None else load_policy()  # type -> resolution (D22)
         self.target = target
         self.snapshot_path = snapshot_path
@@ -100,7 +101,7 @@ class Investigation:
             return None, errors
         public = {k: v for k, v in answer.model_dump().items() if k in MODEL_FIELDS} | {"reason": reason}
         found = conflicts(public, self.skill_evidence)
-        public = route(public, self.policy, self.threshold, found)
+        public = route(public, self.policy, found)
         return {"answer": public, "amount_checks": checks, "raw_reason": answer.reason,
                 "skill_conflicts": found}, []
 
@@ -128,6 +129,14 @@ class Investigation:
                 notes.append({"attempt": 2, "errors": errors})
                 result = {"answer": escalation(["a valid answer: " + e for e in errors]),
                           "amount_checks": [], "raw_reason": None, "skill_conflicts": []}
+
+        # D29: Python's routing score, not the model's confidence, decides below_threshold.
+        scored = routing_score(result["answer"], len(notes), result["skill_conflicts"], self.queries_used,
+                               self.target, self.tables["bank"])
+        answer = result["answer"] | {"score": scored["score"]}
+        if self.threshold is not None and answer["escalation_reason"] is None and answer["score"] < self.threshold:
+            answer |= {"resolution": "escalate", "escalation_reason": "below_threshold"}
+        result = result | {"answer": answer, "score_parts": scored["parts"]}
 
         return {**result, "validation_notes": notes, "queries_used": self.queries_used,
                 "budget": self.budget, "skills": self.skills, "skill_evidence": self.skill_evidence,

@@ -558,7 +558,7 @@ other reasons). Confidence does not separate right from wrong: 89/100 answers sa
 the 90% target gives the same. So the calibrated rule sends everything to a person. Most wrong answers
 were Verified cases (amount matched, 2-query short check) called MATCH: COUNTERPARTY_MISMATCH,
 PARTIAL_MATCH, VALUE_DATE_MISMATCH, FIELD_CORRUPTION.
-`config.ESCALATION_THRESHOLD` is **left at None** for the demo: 1.0 would escalate every item. Deploying
+`config.ESCALATION_THRESHOLD` is **left at None** for the demo: 1.0 would escalate every item (superseded by D29). Deploying
 it, or fixing confidence first (e.g. a Python-computed score), is the user's decision.
 
 **EVAL (141 of 150 cases paired; the cap stopped the last 17 of 300 runs), weighted to the EVAL mix:**
@@ -599,3 +599,90 @@ the skill's convention, which the judge does not see. Human agreement: **pending
 **Cost.** $5.49 estimated in total: calibration $1.32, EVAL $4.11, judge $0.06. Single run per
 configuration; the ReconEval card warns single-run margins below ~0.08 R_w are noise, and the R_w
 difference here (-0.038) is below that.
+
+## D29: Python routing score and skill v3 (2026-12-20)
+
+User decisions after D28: replace the model's confidence with a Python score for escalation; reword the
+skill so its counterparty-reference signal never implies MATCH; add a held-out test on the agent's answer;
+rerun only the EVAL counterparty, field-corruption and duplicate cases, capped at $0.60.
+
+### Routing score (`app/agent/score.py`, deployed)
+
+Four parts, each 0..1, equal-weight mean, computed by Python after the answer is validated:
+- **validation**: 1 = first answer valid, 0.5 = valid after the retry, 0 = Python fallback.
+- **skill agreement**: 0 if an approved skill's signal contradicts the answer (D26), else 1.
+- **query coverage**: queries used / a full investigation's 8. Measured against the full budget on
+  purpose: against each item's own budget, a 2-query short check scores 2/2 = 1.0, and the D28 errors
+  were exactly those short checks.
+- **sum check**: Python recomputes ledger vs matched bank amounts and checks they fit the answer (MATCH and
+  non-amount types: equal, one currency; AMOUNT/FX/fee types: different; MISSING_MESSAGE: no matched rows).
+
+`route()` no longer reads confidence; `Investigation.run()` escalates `below_threshold` when the score is
+below `config.ESCALATION_THRESHOLD`. The model's confidence is still recorded and shown, nothing more.
+
+**Calibration** (`python -m app.stage_d calibrate-score`): recomputed from the 100 saved D28 TRAIN runs
+(skill v2) and their snapshots. **No model calls.**
+
+| Calibration weighting | 95% target | 90% target |
+|---|---|---|
+| Stratified sample (10 per type, as D28) | threshold **0.8438**, 25/26 right (96.2%), coverage 26% | same (0.8438, 26%) |
+| TRAIN type mix (MATCH = 55%) | 0.9375, 1 case kept, coverage 0.5% | same |
+
+Deployed: **0.8438** (stratified, same convention as D28). On the TRAIN mix that threshold keeps 22% of
+cases at 75% accuracy: the one wrong kept answer is a MATCH with a 0.07% amount difference that the agent
+called AMOUNT_MISMATCH (policy-escalated anyway). Each of the 10 sampled MATCH cases stands for 174 TRAIN
+cases, so one case decides the weighted result; the weighted numbers are not reliable at this sample size.
+What the score can and cannot see: every wrong D28 answer was a Verified 2-query short check (score at
+most 0.8125), but so were most right MATCH answers. The score cannot tell them apart; it routes **all**
+short checks to a person.
+
+**On EVAL** (score threshold applied in Python to the saved D28 runs; not tuned on them):
+
+| | Skill v2 | No skill |
+|---|---|---|
+| Sent to a person as unsure | 81.9% [74.4, 86.7] | 79.2% [71.9, 83.5] |
+| All escalations (incl. AMOUNT_MISMATCH policy) | 94.5% | 91.8% |
+| Accuracy of the items not escalated | 0.807 [0.571, 1.000] | 0.832 [0.619, 1.000] |
+
+The 95% target **is not met on EVAL** (wide interval: few items are kept). Better than D28's confidence
+threshold (which kept nothing), but the score's only real lever is "did the agent do a full investigation".
+
+### Skill v3 (`skills/reference-convention/v3.json`, status **tested**, not approved)
+
+Hand edit of v2 (no writer call): `CP_SHARED_IDENTIFIER` now reads "Reference consistent ... Other fields
+still need checking: amount, currency, value date, beneficiary name, bank code, and whether any field is
+malformed. This signal is about the reference only". "Normal" wording removed from the title, the other
+signals, evidence requirements, and rationale. SQL, signals, and suggested types are unchanged.
+- **New static check** (`app/skills/check.py`): a signal with no suggested type may not use words that
+  read as a match (normal, match/matches/matched, no exception, clean). v2 fails it; v3 passes.
+- **Held-out Python tests** (`python -m app.skills retest reference-convention 3`): positives 20/20,
+  counterexamples 20/20.
+- **New held-out agent test** (`python -m app.skills agent-test reference-convention 3`): 4 COUNTERPARTY +
+  4 FIELD_CORRUPTION TRAIN cases (never demo, skill, or Stage D calibration cases), each run with and
+  without the skill. Fails if any case is flagged without the skill but called MATCH with it. Result:
+  **0 suppressed, passed**; flagged with skill 3/8, without 2/8. `approve` now also requires this test.
+  Cost $0.39 (a first attempt stopped at its own $0.25 cap after 7 of 8 cases because the per-run
+  allowance was too cautious and was not resumable; fixed and rerun clean). The two attempts disagreed
+  on some cases (run-to-run noise), so 8 cases is a weak test.
+
+**EVAL rerun, v3** (`python -m app.stage_d rerun --cap 0.60`): same sampled cases as D28, routing score on.
+The cap stopped it at **37 of 45** cases ($0.47; the last 8 in round-robin order not started).
+
+| Type (paired cases) | Type right v2 / v3 / none | Flagged v2 / v3 / none | Called MATCH v2 / v3 / none |
+|---|---|---|---|
+| COUNTERPARTY_MISMATCH (13) | 0 / 5 / 0 | 0 / 9 / 5 | 13 / 4 / 8 |
+| FIELD_CORRUPTION (12) | 2 / 5 / 7 | 7 / 7 / 9 | 5 / 5 / 3 |
+| DUPLICATE (12) | 8 / 5 / 0 | 8 / 5 / 0 | 4 / 7 / 12 |
+
+- Counterparty recovered (flagged 0 -> 9 of 13). Field corruption typed right 2 -> 5, flagged unchanged.
+- **Duplicates regressed** (typed right 8 -> 5). All 7 duplicates v3 called MATCH were escalated by Python
+  as `skill_conflict` (the skill still says DUPLICATE), so none was auto-resolved; every other v3 answer
+  fell below the score threshold. In this rerun nothing wrong was auto-resolved.
+- Spliced indication only (v3 answers for these 3 types, v2 for the rest; **v3 was not run on MATCH**, which
+  it could also change): R_w 0.822 [0.775, 0.866] vs v2 0.740 and no skill 0.779; type accuracy 0.823.
+
+**Open for the user:** approve v3 or not (`python -m app.skills approve reference-convention 3 --by <name>`;
+v2 stays active until then); whether routing all short checks to a person is acceptable, or the Verified
+budget (2 queries) should rise, which would be a TRAIN-side change followed by a new calibration.
+
+**Spend for D29:** $0.47 EVAL rerun + $0.39 agent test = $0.86; calibration $0.

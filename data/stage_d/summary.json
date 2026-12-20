@@ -633,5 +633,214 @@
     "agreement": null,
     "cost_usd": 0.0629
   },
-  "spent_usd": 5.4906
+  "spent_usd": 5.4906,
+  "d29": {
+    "threshold": 0.8438,
+    "calibration": {
+      "cases": 100,
+      "split": "train",
+      "source": "saved calibration runs (D28), skill v2",
+      "score": "app/agent/score.py",
+      "model_calls": 0,
+      "weightings": {
+        "stratified sample": {
+          "0.95": {
+            "threshold": 0.8438,
+            "kept": 26,
+            "kept_weight": 26.0,
+            "accuracy": 0.9615384615384616,
+            "coverage": 0.26
+          },
+          "0.9": {
+            "threshold": 0.8438,
+            "kept": 26,
+            "kept_weight": 26.0,
+            "accuracy": 0.9615384615384616,
+            "coverage": 0.26
+          }
+        },
+        "TRAIN type mix": {
+          "0.95": {
+            "threshold": 0.9375,
+            "kept": 1,
+            "kept_weight": 14.5,
+            "accuracy": 1.0,
+            "coverage": 0.004534083802376485
+          },
+          "0.9": {
+            "threshold": 0.9375,
+            "kept": 1,
+            "kept_weight": 14.5,
+            "accuracy": 1.0,
+            "coverage": 0.004534083802376485
+          }
+        }
+      },
+      "chosen_threshold_on_train_mix": {
+        "threshold": 0.8438,
+        "accuracy": 0.7534633870511733,
+        "coverage": 0.22120075046904314
+      }
+    },
+    "eval_routed_by_score": {
+      "skills": {
+        "resolution_accuracy_final": {
+          "value": 0.14625000000000013,
+          "ci": [
+            0.12794642857142877,
+            0.16285714285714317
+          ]
+        },
+        "escalation_rate": {
+          "value": 0.9450000000000001,
+          "ci": [
+            0.9283928571428569,
+            0.9633035714285716
+          ]
+        },
+        "uncertain_escalation_rate": {
+          "value": 0.818833333333334,
+          "ci": [
+            0.7438214285714293,
+            0.8674999999999999
+          ]
+        },
+        "accuracy_not_escalated": {
+          "value": 0.8072677092916282,
+          "ci": [
+            0.5709165386584741,
+            1.0
+          ]
+        }
+      },
+      "no_skills": {
+        "resolution_accuracy_final": {
+          "value": 0.17321428571428582,
+          "ci": [
+            0.16178571428571453,
+            0.18178571428571472
+          ]
+        },
+        "escalation_rate": {
+          "value": 0.9180357142857145,
+          "ci": [
+            0.9094642857142856,
+            0.9294642857142862
+          ]
+        },
+        "uncertain_escalation_rate": {
+          "value": 0.7918690476190482,
+          "ci": [
+            0.7191785714285719,
+            0.8353571428571431
+          ]
+        },
+        "accuracy_not_escalated": {
+          "value": 0.8322370302579648,
+          "ci": [
+            0.6192392574321691,
+            1.0
+          ]
+        }
+      }
+    },
+    "rerun": {
+      "cases": 37,
+      "paired_with_d28": 37,
+      "types": [
+        "COUNTERPARTY_MISMATCH",
+        "DUPLICATE",
+        "FIELD_CORRUPTION"
+      ],
+      "by_type": {
+        "COUNTERPARTY_MISMATCH": {
+          "n": 13,
+          "v2": {
+            "type_right": 0,
+            "flagged": 0,
+            "called_match": 13
+          },
+          "none": {
+            "type_right": 0,
+            "flagged": 5,
+            "called_match": 8
+          },
+          "v3": {
+            "type_right": 5,
+            "flagged": 9,
+            "called_match": 4
+          }
+        },
+        "DUPLICATE": {
+          "n": 12,
+          "v2": {
+            "type_right": 8,
+            "flagged": 8,
+            "called_match": 4
+          },
+          "none": {
+            "type_right": 0,
+            "flagged": 0,
+            "called_match": 12
+          },
+          "v3": {
+            "type_right": 5,
+            "flagged": 5,
+            "called_match": 7
+          }
+        },
+        "FIELD_CORRUPTION": {
+          "n": 12,
+          "v2": {
+            "type_right": 2,
+            "flagged": 7,
+            "called_match": 5
+          },
+          "none": {
+            "type_right": 7,
+            "flagged": 9,
+            "called_match": 3
+          },
+          "v3": {
+            "type_right": 5,
+            "flagged": 7,
+            "called_match": 5
+          }
+        }
+      },
+      "cost_usd": 0.466,
+      "escalated_below_threshold": 29,
+      "skill_conflicts": 7
+    },
+    "spliced_v3_indication": {
+      "verdict_accuracy": {
+        "value": 0.871869047619048,
+        "ci": [
+          0.7889107142857146,
+          0.9269642857142862
+        ]
+      },
+      "type_accuracy": {
+        "value": 0.8230297619047621,
+        "ci": [
+          0.740779761904762,
+          0.8755357142857143
+        ]
+      },
+      "r_w": {
+        "value": 0.8223082336382826,
+        "ci": [
+          0.7754831375521039,
+          0.8660477453580915
+        ]
+      },
+      "flag_precision": {
+        "value": 0.9164577873988835,
+        "ci": [
+          0.7786498622693487,
+          1.0
+        ]
+      }
+    }
+  }
 }

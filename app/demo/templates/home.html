@@ -140,7 +140,7 @@
   </div>
   <p>{{ s.skill.applies_when }}</p>
   <table><tr><th>Signal</th><th>Means</th></tr>
-    {% for i in s.skill.interpretations %}<tr><td><code>{{ i.signal }}</code></td><td>{{ i.suggested_exception_type or 'normal (no exception)' }}</td></tr>{% endfor %}
+    {% for i in s.skill.interpretations %}<tr><td><code>{{ i.signal }}</code></td><td>{{ i.suggested_exception_type or 'no type implied' }}</td></tr>{% endfor %}
   </table>
 </div>
 {% else %}<p>No approved skill yet.</p>{% endfor %}
@@ -172,6 +172,14 @@
     separate right answers from wrong ones, so every case goes to a person. For description only, with the threshold off: escalated
     {{ '%.0f'|format(100 * off.uncertain_escalation_rate.value) }}% as unsure, and the rest were {{ '%.0f'|format(100 * off.accuracy_not_escalated.value) }}% right.
     <b>Skill:</b> type accuracy up, but R_w down: it fixes duplicates and also talks the agent out of counterparty and field-corruption flags.</p>
+  {% if s.d29 %}{% set e = s.d29.eval_routed_by_score.skills %}{% set r = s.d29.rerun.by_type %}
+  <p><b>Since then (D29):</b> Python now routes on its own score (validation, skill agreement, query coverage, sum check), threshold
+    {{ s.d29.threshold }} from TRAIN. On these EVAL answers it sends {{ '%.0f'|format(100 * e.uncertain_escalation_rate.value) }}% to a person as unsure;
+    the rest are {{ '%.0f'|format(100 * e.accuracy_not_escalated.value) }}% right (target 95%, not met). Skill v3 rewords the counterparty-reference
+    signal to "reference consistent, other fields still need checking": counterparty cases flagged {{ r.COUNTERPARTY_MISMATCH.v2.flagged }} &rarr;
+    {{ r.COUNTERPARTY_MISMATCH.v3.flagged }} of {{ r.COUNTERPARTY_MISMATCH.n }}, duplicates typed right {{ r.DUPLICATE.v2.type_right }} &rarr; {{ r.DUPLICATE.v3.type_right }}
+    of {{ r.DUPLICATE.n }} (the missed ones were escalated as skill conflicts). v3 is tested, not yet approved.</p>
+  {% endif %}
   <p class="muted">Judge ({{ s.judge.model }}) on {{ s.judge.n }} blinded explanations, "do the cited rows support it?":
     skill: {{ d.judged.skills }}; no skill: {{ d.judged.no_skills }}. Total spend about ${{ '%.2f'|format(s.spent_usd) }}. Details: DECISIONS.md D28.</p>
 </div>

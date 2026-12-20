@@ -54,7 +54,8 @@ def run_items(tmp_path, references, skills, answers=None):
         [{"ledger_id": r["id"], "status": "Verified"} for r in rows]))
     provider = FakeProvider([final(a) for a in (answers or [answer() for _ in rows])])
     results = list(investigate_all(provider, tmp_path / "ledger.csv", tmp_path / "bank.csv",
-                                   tmp_path / "bot.json", tmp_path / "snaps", None, skills))
+                                   tmp_path / "bot.json", tmp_path / "snaps", None, skills,
+                                   threshold=None))  # these tests are about skills, not score routing
     return [r for r, _ in results], [req["input"][0]["content"] for req in provider.requests]
 
 

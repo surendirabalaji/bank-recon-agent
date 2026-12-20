@@ -54,6 +54,12 @@ def skill_task_ids():
     return ids
 
 
+def calibration_items(train):
+    """The 100 TRAIN calibration cases (D28): 10 per type, never demo or skill cases."""
+    exclude = demo_task_ids() | skill_task_ids()
+    return round_robin(sample(train, {t: CALIBRATION_PER_TYPE for t in TYPES}, SEEDS["calibration"], exclude))
+
+
 def round_robin(items):
     """Interleave types (MATCH, AMOUNT, ..., MATCH, AMOUNT, ...) so a stop at the cap stays stratified."""
     by = {t: [i for i in items if type_of(i) == t] for t in TYPES}
@@ -91,21 +97,24 @@ def investigate(provider, job, threshold):
             "rpa_status": result["rpa_status"], "answer": result["answer"],
             "skills": result["skills"], "skill_conflicts": result["skill_conflicts"],
             "retries": len(result["validation_notes"]), "queries_used": result["queries_used"],
+            "score_parts": result.get("score_parts"),
             "budget": result["budget"], "snapshot": result["snapshot"], "threshold": threshold,
             "model": config.ROLES["investigator"], "calls": len(result["calls"]),
             "cost_usd": round(sum(c["cost_usd"] for c in result["calls"]), 6),
             "latency_s": result["latency_s"]}
 
 
-def run_jobs(jobs, out_path, cap, threshold, workers):
-    """Run jobs in order, a few at a time, appending one line per finished job. Resumable."""
+def run_jobs(jobs, out_path, limit, threshold, workers, spent_before):
+    """Run jobs in order, a few at a time, appending one line per finished job. Resumable.
+
+    Stops starting jobs once spent_before + spend so far + a worst-case allowance for the running
+    jobs would pass `limit` (USD)."""
     from app.agent.provider import OpenAIProvider
 
     provider = OpenAIProvider(config.MODELS[config.ROLES["investigator"]])
     done = {r["key"] for r in read_jsonl(out_path)}
     todo = [j for j in jobs if j["key"] not in done]
-    total, worst = spent(), 0.05
-    limit = cap - JUDGE_RESERVE
+    total, worst = spent_before, 0.05
     print(f"{len(done)} already done, {len(todo)} to run. Spent so far ${total:.4f}, stop at ${limit:.2f}.")
     stopped = False
     with ThreadPoolExecutor(workers) as pool, open(out_path, "a") as out:
@@ -141,10 +150,10 @@ def run_jobs(jobs, out_path, cap, threshold, workers):
     return not stopped
 
 
-def make_jobs(items, folder, configs):
+def make_jobs(items, folder, configs, skills=None):
     from app.agent.skills import load_active
 
-    skills = {"skills": load_active(), "no_skills": []}
+    skills = skills or {"skills": load_active(), "no_skills": []}
     jobs = []
     for n, item in enumerate(items):
         case = write_case(item, OUT / folder / item["task_id"])
@@ -158,19 +167,18 @@ def calibrate_cmd(args):
     from app.stage_d.metrics import UNCERTAIN, calibrate, predicted_type, true_type
 
     exclude = demo_task_ids() | skill_task_ids()
-    items = round_robin(sample(load_split("train"), {t: CALIBRATION_PER_TYPE for t in TYPES},
-                               SEEDS["calibration"], exclude))
+    items = calibration_items(load_split("train"))
     OUT.mkdir(parents=True, exist_ok=True)
     print(f"Calibration: {len(items)} TRAIN cases ({len(exclude)} demo/skill cases excluded), skills on.")
-    run_jobs(make_jobs(items, "calibration", ["skills"]), OUT / "calibration.jsonl", args.cap, None,
-             args.workers)
+    run_jobs(make_jobs(items, "calibration", ["skills"]), OUT / "calibration.jsonl", args.cap - JUDGE_RESERVE,
+             None, args.workers, spent())
 
     recs = read_jsonl(OUT / "calibration.jsonl")
     points = [(r["answer"]["confidence"],
-               predicted_type(r["answer"]) == true_type(r["expected"]))
+               predicted_type(r["answer"]) == true_type(r["expected"]), 1.0)
               for r in recs if r["answer"]["escalation_reason"] not in UNCERTAIN]
     out = {"cases": len(recs), "split": "train", "config": "skills", "model": config.ROLES["investigator"],
-           "pool": len(points), "pool_accuracy": sum(ok for _, ok in points) / len(points),
+           "pool": len(points), "pool_accuracy": sum(ok for _, ok, _ in points) / len(points),
            "escalated_for_other_reasons": len(recs) - len(points),
            "targets": {}}
     for target in (0.95, 0.90):
@@ -188,8 +196,65 @@ def eval_cmd(args):
     threshold = found["threshold"] if found else None
     items = round_robin(sample(load_split("eval"), {t: EVAL_PER_TYPE for t in TYPES}, SEEDS["eval"], set()))
     print(f"EVAL: {len(items)} cases x 2 configs, threshold {threshold} (from TRAIN calibration).")
-    run_jobs(make_jobs(items, "eval", ["skills", "no_skills"]), OUT / "eval.jsonl", args.cap,
-             threshold, args.workers)
+    run_jobs(make_jobs(items, "eval", ["skills", "no_skills"]), OUT / "eval.jsonl", args.cap - JUDGE_RESERVE,
+             threshold, args.workers, spent())
+
+
+# ---- D29: Python routing score and skill v3 --------------------------------------------------
+
+def calibrate_score_cmd(args):
+    """Calibrate the score threshold on the saved TRAIN calibration runs. No model calls."""
+    from app.stage_d.report import record_score
+    from app.stage_d.metrics import UNCERTAIN, calibrate, population_weights, predicted_type, true_type
+
+    recs = read_jsonl(OUT / "calibration.jsonl")
+    counts = Counter(true_type(r["expected"]) for r in recs)
+    train_mix = population_weights(counts, Counter(type_of(i) for i in load_split("train")))
+    other = UNCERTAIN - {"below_threshold"}  # escalated anyway, whatever the score
+    rows = [(record_score(r)["score"], predicted_type(r["answer"]) == true_type(r["expected"]),
+             train_mix[true_type(r["expected"])], r["answer"]["escalation_reason"] in other) for r in recs]
+    out = {"cases": len(recs), "split": "train", "source": "saved calibration runs (D28), skill v2",
+           "score": "app/agent/score.py", "model_calls": 0, "weightings": {}}
+    for name, weight in (("stratified sample", lambda w: 1.0), ("TRAIN type mix", lambda w: w)):
+        points = [(v, ok, weight(w)) for v, ok, w, esc in rows if not esc]
+        total = sum(weight(w) for _, _, w, _ in rows)
+        res = {}
+        for target in (0.95, 0.90):
+            found = calibrate(points, target)
+            if found:
+                found["coverage"] = found["kept_weight"] / total  # share of ALL cases with no human
+            res[str(target)] = found
+            print(f"{name:18} target {target:.0%}: {found or 'not reachable'}")
+        out["weightings"][name] = res
+    chosen = out["weightings"]["stratified sample"]["0.95"]
+    if chosen:  # what the deployed threshold means on TRAIN's real type mix
+        kept = [(ok, w) for v, ok, w, esc in rows if not esc and v >= chosen["threshold"]]
+        out["chosen_threshold_on_train_mix"] = {
+            "threshold": chosen["threshold"],
+            "accuracy": sum(w for ok, w in kept if ok) / sum(w for _, w in kept),
+            "coverage": sum(w for _, w in kept) / sum(w for _, _, w, _ in rows)}
+        print(f"Chosen {chosen['threshold']} on the TRAIN mix: {out['chosen_threshold_on_train_mix']}")
+    (OUT / "calibration_score.json").write_text(json.dumps(out, indent=2))
+
+
+def load_skill(name, version):
+    return json.loads(Path(f"skills/{name}/v{version}.json").read_text())
+
+
+def rerun_cmd(args):
+    """Rerun only some EVAL types (same sampled cases as `eval`) with one skill version, own cap."""
+    cal = json.loads((OUT / "calibration_score.json").read_text())
+    found = cal["weightings"]["stratified sample"]["0.95"]
+    threshold = found["threshold"] if found else None
+    sampled = round_robin(sample(load_split("eval"), {t: EVAL_PER_TYPE for t in TYPES}, SEEDS["eval"], set()))
+    items = [i for i in sampled if type_of(i) in args.types]
+    skill = load_skill("reference-convention", args.skill_version)
+    config_name = f"skills_v{args.skill_version}"
+    out = OUT / f"rerun_{config_name}.jsonl"
+    print(f"Rerun: {len(items)} EVAL cases ({', '.join(args.types)}), {config_name} "
+          f"(status {skill['status']}), score threshold {threshold}, cap ${args.cap:.2f}.")
+    run_jobs(make_jobs(items, "eval", [config_name], {config_name: [skill]}), out, args.cap, threshold,
+             args.workers, sum(r["cost_usd"] for r in read_jsonl(out)))
 
 
 def bot_cmd(args):
@@ -251,7 +316,7 @@ def report_cmd(args):
     SAVE.mkdir(parents=True, exist_ok=True)
     (SAVE / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (SAVE / "eval_predictions.jsonl").write_text("".join(json.dumps(p) + "\n" for p in predictions))
-    for name in ("calibration.json", "judge.jsonl"):
+    for name in ("calibration.json", "judge.jsonl", "calibration_score.json", "rerun_skills_v3.jsonl"):
         if (OUT / name).exists():
             (SAVE / name).write_text((OUT / name).read_text())
     print(markdown(summary))
@@ -259,13 +324,16 @@ def report_cmd(args):
 
 def main():
     parser = argparse.ArgumentParser(description="Stage D")
-    parser.add_argument("step", choices=["calibrate", "eval", "bot", "judge", "report"])
+    parser.add_argument("step", choices=["calibrate", "eval", "bot", "judge", "report", "calibrate-score",
+                                         "rerun"])
+    parser.add_argument("--types", nargs="+", default=["COUNTERPARTY_MISMATCH", "FIELD_CORRUPTION", "DUPLICATE"])
+    parser.add_argument("--skill-version", type=int, default=3)
     parser.add_argument("--cap", type=float, default=6.0, help="hard USD limit for all Stage D steps")
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
     load_dotenv()
     {"calibrate": calibrate_cmd, "eval": eval_cmd, "bot": bot_cmd, "judge": judge_cmd,
-     "report": report_cmd}[args.step](args)
+     "report": report_cmd, "calibrate-score": calibrate_score_cmd, "rerun": rerun_cmd}[args.step](args)
 
 
 if __name__ == "__main__":

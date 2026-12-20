@@ -33,8 +33,10 @@ ROLES = {
 # Query budgets per item (D12)
 BUDGET = {"Verified": 2, "Unverified": 8}
 
-# Confidence below this -> escalate (D20). None = not applied; Stage D calibrates it on TRAIN (D17).
-ESCALATION_THRESHOLD = None
+# Python routing score (app/agent/score.py) below this -> escalate (D29). Calibrated on the saved
+# TRAIN runs: lowest score where >= 95% of kept answers were right (stratified sample, coverage 26%).
+# The model's own confidence no longer routes anything (D28: it was 0.99 for right and wrong alike).
+ESCALATION_THRESHOLD = 0.8438
 
 # Snapshot and sandbox limits (D13)
 WINDOW_DAYS = 30

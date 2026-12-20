@@ -54,10 +54,17 @@ def test_policy_escalation_is_not_an_uncertain_escalation():
 
 
 def test_calibrate_picks_the_lowest_threshold_that_reaches_the_target():
-    points = [(0.5, False), (0.6, False), (0.8, True), (0.9, True), (0.95, True), (0.99, True)]
+    points = [(0.5, False, 1), (0.6, False, 1), (0.8, True, 1), (0.9, True, 1), (0.95, True, 1), (0.99, True, 1)]
     assert calibrate(points, 0.95)["threshold"] == 0.8
     assert calibrate(points, 0.6)["threshold"] == 0.5  # 4/6 correct already >= 0.6
-    assert calibrate([(0.9, False), (0.99, False)], 0.9) is None
+    assert calibrate([(0.9, False, 1), (0.99, False, 1)], 0.9) is None
+
+
+def test_calibrate_uses_population_weights():
+    # one wrong answer that stands for many population cases blocks the low threshold
+    points = [(0.5, False, 10), (0.8, True, 1), (0.9, True, 1)]
+    assert calibrate(points, 0.9)["threshold"] == 0.8
+    assert calibrate([(0.5, False, 1), (0.8, True, 30)], 0.95)["threshold"] == 0.5
 
 
 def test_bootstrap_resamples_within_strata_and_is_reproducible():

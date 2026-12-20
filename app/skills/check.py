@@ -15,6 +15,9 @@ STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
 # A literal that looks like a value copied from the examples: a row id, or 3+ digits in a row
 # (reference numbers, amounts, dates). Patterns such as '[0-9]' or '+0 days' are allowed.
 EXAMPLE_VALUE = re.compile(r"\d{3,}|\b[LB]-\d")
+# Words that make a no-type signal sound like "no exception here" (the D28 failure: the agent read
+# "normal settlement" as MATCH and stopped checking other fields).
+IMPLIES_MATCH = re.compile(r"\b(normal|match(es|ed)?|no exception|clean|settled correctly)\b", re.IGNORECASE)
 
 
 def static_errors(skill):
@@ -23,6 +26,10 @@ def static_errors(skill):
         for lit in STRING_LITERAL.findall(getattr(skill, name)):
             if EXAMPLE_VALUE.search(lit):
                 errors.append(f"{name} hard-codes the literal {lit}")
+    for i in skill.interpretations:  # D29: a signal with no type must not read as "this is a match"
+        if i.suggested_exception_type is None and IMPLIES_MATCH.search(i.meaning):
+            errors.append(f"signal {i.signal} suggests no type but its meaning implies a match: "
+                          f"{IMPLIES_MATCH.search(i.meaning).group(0)!r}")
     signals = [i.signal for i in skill.interpretations]
     if len(signals) != len(set(signals)):
         errors.append("two interpretations share a signal")
