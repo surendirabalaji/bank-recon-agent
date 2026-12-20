@@ -765,9 +765,95 @@ results are otherwise identical to b18c2b1.
   (bank-code blind spot), with future work: have the investigator and the judge compare the description's
   bank code with the account, then re-measure agreement.
 
-## D33: Review item page leads with the routing score (2026-12-20)
+## D33: Routing score: item page, then field features (2026-12-20)
+
+### Part 1: review item page leads with the routing score
 
 The item page (`/item/<id>`) now shows Python's routing score, the threshold and whether the item fell below it,
 and the four parts (validation, skill agreement, query coverage, sum check), each with a one-line meaning.
 The model's own confidence is a small secondary line marked "recorded only; it does not route anything".
 `import` now keeps `score_parts` in the audit event. Suggestions recorded before D29 say they have no score.
+
+### Part 2: routing score redesigned with field features (no model calls)
+
+**Why:** the D29 score could only see how the agent worked (validation, skills, queries, sums), not
+what the data shows. D32 found the bank-code blind spot: COUNTERPARTY_MISMATCH answered MATCH with
+nothing in the score to catch it.
+
+**Field features** (`app/agent/fields.py`), from each run's own snapshot, for the matched bank row (if the
+answer cites none, the row whose reference carries the ledger reference's number; else "no row"):
+date difference in days (or "does not parse"), payee vs ledger counterparty (exact, similar = one is a
+prefix of the other, different), bank code at the end of the description vs the account (same three
+values), reference (exact copy of the ledger reference, `CP-<kind>-<same number>` convention, other),
+currency (same, different, invalid code), amount difference (or "does not parse": not two decimals).
+Each difference points to the exception types it can mean (payee different -> BENEFICIARY, similar ->
+PARTIAL; bank code different -> COUNTERPARTY, similar -> PARTIAL; exact reference -> DUPLICATE; date
+differs -> VALUE_DATE; unparseable date/amount or invalid currency -> FIELD_CORRUPTION; currency differs ->
+FX; amount differs -> the amount types; no row -> MISSING_MESSAGE). **Field agreement** = 1 when the
+answer's type is one of them (MATCH: when there are none). The rules were written after looking at TRAIN
+snapshots only.
+
+**Score** (`app/agent/score.py`): `sigmoid(b0 + b1 * field_agreement + b2 * process)`, process = the D29
+average of the four parts. **Three parameters**, L2-regularised logistic regression (lambda 1, fixed before
+fitting) on whether verdict and type are right, fitted on the 100 saved TRAIN calibration runs:
+b0 = -2.0021, b1 = 3.8446, b2 = 0.1123. A first try with all five parts as separate inputs (six numbers)
+gave negative weights for validation and the sum check (collinear parts on 100 cases), which cannot be
+explained, so it was dropped. With b2 that small, the score is almost entirely "does the answer agree with
+the fields"; process only orders answers within each group.
+
+**Cut-offs** (TRAIN, lowest score with at least the target share of right answers among those not already
+escalated for another reason): **95% -> 0.8741 (deployed)**, 90% -> 0.8689. Unlike D29, policy escalations
+are left out of the calibration pool, because the cut-off never decides them. The deployment rule (95%, as
+in D28/D29) was fixed before the EVAL numbers were computed.
+
+**Results** (`python -m app.stage_d routing`, `data/stage_d/routing_d33.json`). Escalated = sent to a person
+for any reason; plain counts on the stratified samples; dangerous = COUNTERPARTY or BENEFICIARY let
+through wrong.
+
+| | Cut-off | Verified escalated | Escalated (all) | Right / wrong of not escalated | Dangerous slipped |
+|---|---|---|---|---|---|
+| TRAIN, D33 95% (deployed) | 0.8741 | 69/69 (100%) | 85/100 | 15/15, 0 wrong | 0 of 20 |
+| TRAIN, D33 90% | 0.8689 | 30/69 (43%) | 41/100 | 55/59 (93.2%), 4 wrong (6.8%) | 0 of 20 |
+| TRAIN, D29 fallback | 0.8438 | 69/69 (100%) | 85/100 | 15/15, 0 wrong | 0 of 20 |
+
+TRAIN field agreement vs right: agree 70 (65 right), disagree 30 (all wrong). 5-fold cross-validation (fit
+and cut-off on 4/5, route the held-out 1/5): 95% target -> 23/26 kept right (88.5%); 90% target -> 55/59
+(93.2%); no dangerous case slipped. **The 95% target is not robust**: it rests on very small process-score
+differences between agreeing answers. The 90% cut-off holds out of sample.
+
+**EVAL, follow-up check after seeing EVAL** (not official results; official = D28, commit b18c2b1). Same
+141 paired D28 cases, nothing fitted on them:
+
+| Config | Score | Verified escalated | Escalated (all) | Right / wrong of not escalated | Dangerous slipped | Weighted: escalated, right of rest |
+|---|---|---|---|---|---|---|
+| skill v2 | D33 95% | 98/98 (100%) | 110/141 | 30/31 (96.8%), 1 wrong | 0 of 28 | 81.9%, 80.7% |
+| skill v2 | D33 90% | 44/98 (44.9%) | 44/141 | 91/97 (93.8%), 6 wrong | 0 of 28 | 13.7%, 93.3% |
+| skill v2 | D29 | 98/98 (100%) | 110/141 | 30/31 (96.8%), 1 wrong | 0 of 28 | 81.9%, 80.7% |
+| no skill | D33 95% | 98/98 (100%) | 103/141 | 37/38 (97.4%), 1 wrong | 0 of 28 | 79.2%, 83.2% |
+| no skill | D33 90% | 59/98 (60.2%) | 59/141 | 78/82 (95.1%), 4 wrong | 0 of 28 | 31.2%, 92.9% |
+| no skill | D29 | 98/98 (100%) | 103/141 | 37/38 (97.4%), 1 wrong | 0 of 28 | 79.2%, 83.2% |
+
+- **At 95%, D33 escalates exactly the same items as D29** (checked item by item on TRAIN and EVAL). It changes
+  nothing for routing today; it adds the field check that explains each decision.
+- **At 90%**, the wrong answers let through are VALUE_DATE_MISMATCH called MATCH with identical dates in both
+  rows (no field can show them), plus one MATCH called AMOUNT_MISMATCH that every score lets through. No
+  counterparty or beneficiary miss gets through: every one of them disagrees with the fields.
+- Weighted to the EVAL mix, the 95% rows look worse (80.7%) than the counts because the one wrong kept
+  answer is a MATCH case, and each sampled MATCH stands for about 28 EVAL cases.
+
+**Fallback:** `ROUTING_SCORE=d29` (env) restores the D29 average and cut-off 0.8438 (`config.load_routing`).
+Without `app/agent/routing_score.json` the code also falls back to D29.
+
+**Recorded per item now:** `score_parts` (five parts), `score_fields` (the features and the types they
+point to) and `score_version`. The review item page lists field agreement first and shows the field
+comparison table; it compares each suggestion with the cut-off of the score version it was recorded with.
+
+**Saved demo run:** rescored with `python -m app.agent.run --rescore data/saved_run/agent_results.json` (no
+model calls; answers unchanged). All 13 items agree with the fields. Same routing as D31: the 5 Verified
+short checks score 0.8737 (below 0.8741) and go to a person, and L-005 goes by policy. The D29-scored file
+is kept as `data/saved_run/agent_results.d29.json`.
+
+**Open for the user:** whether to deploy the 90% cut-off (0.8689). On TRAIN it lets about 57% of Verified
+items through at 93% right with no dangerous misses, against the 95% target accepted in D30.
+
+**Spend for D33:** $0 (no model calls).

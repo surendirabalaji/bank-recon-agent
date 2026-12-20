@@ -75,8 +75,11 @@ python -m app.skills show reference-convention     # newest version, SQL, and te
 python -m app.skills retest reference-convention N        # held-out Python tests, no model calls
 python -m app.skills agent-test reference-convention N [--cap 0.25]  # D29: skill must not suppress flags
 python -m app.skills approve|reject reference-convention N --by NAME [--reason ...]   # user only
-python -m app.stage_d calibrate|eval|bot|judge|report|calibrate-score|rerun [--cap 6]   # Stage D (D28): TRAIN calibration,
+python -m app.stage_d calibrate|eval|bot|judge|report|calibrate-score|rerun|routing [--cap 6]   # Stage D (D28): TRAIN calibration,
                           # EVAL with/without skills, rules-only bot, blinded judge; results in data/stage_d/
+                          # routing (D33): fit the field-feature routing score on saved TRAIN runs, no model calls
+python -m app.agent.run --rescore data/saved_run/agent_results.json   # redo Python routing only (D33)
+ROUTING_SCORE=d29 ...     # fallback to the old D29 routing score (default d33, app/agent/routing_score.json)
 python -m app.review import  # bot results + agent suggestions -> output/audit.db (safe to rerun)
 python -m app.review         # home page (/), review queue (/review), audit log (/audit) on :5002
 ```

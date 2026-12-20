@@ -1,6 +1,9 @@
 """Model roles, prices, budgets, and paths (DECISIONS.md D11-D13). No secrets here."""
 
+import json
+import os
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -33,10 +36,24 @@ ROLES = {
 # Query budgets per item (D12)
 BUDGET = {"Verified": 2, "Unverified": 8}
 
-# Python routing score (app/agent/score.py) below this -> escalate (D29). Calibrated on the saved
-# TRAIN runs: lowest score where >= 95% of kept answers were right (stratified sample, coverage 26%).
-# The model's own confidence no longer routes anything (D28: it was 0.99 for right and wrong alike).
-ESCALATION_THRESHOLD = 0.8438
+# Python routing score (app/agent/score.py) below the threshold -> escalate. The model's own
+# confidence no longer routes anything (D28: it was 0.99 for right and wrong alike).
+#   d33 (default): field features + process checks, three fitted numbers and the 95% cut-off, both
+#        from the saved TRAIN runs (app/agent/routing_score.json, written by python -m app.stage_d routing)
+#   d29 (fallback, ROUTING_SCORE=d29): the plain average of four process checks, cut-off 0.8438
+ROUTING_PATH = Path(__file__).with_name("routing_score.json")
+D29_ROUTING = {"version": "d29", "weights": None, "threshold": 0.8438}
+
+
+def load_routing(version):
+    if version == "d29" or not ROUTING_PATH.exists():  # no fitted file yet -> the old score
+        return D29_ROUTING
+    saved = json.loads(ROUTING_PATH.read_text())
+    return {"version": "d33", "weights": saved["weights"], "threshold": saved["threshold"]}
+
+
+ROUTING = load_routing(os.environ.get("ROUTING_SCORE", "d33"))
+ESCALATION_THRESHOLD = ROUTING["threshold"]
 
 # Snapshot and sandbox limits (D13)
 WINDOW_DAYS = 30

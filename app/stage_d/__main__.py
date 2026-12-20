@@ -7,6 +7,8 @@
   python -m app.stage_d bot                 rules-only bot on all 800 EVAL cases (no model, free)
   python -m app.stage_d judge --cap 6       blinded judge on 20 explanations
   python -m app.stage_d report              tables + data/stage_d/summary.json
+  python -m app.stage_d routing             D33: fit the field-feature routing score on the saved TRAIN
+                                            runs, report TRAIN + saved EVAL runs (no model calls)
 
 The investigator only sees each case's ledger.csv / bank.csv / bot.json (written by
 app.skills.cases.write_case). Expected answers stay in this process and in output/stage_d/*.jsonl.
@@ -237,6 +239,23 @@ def calibrate_score_cmd(args):
     (OUT / "calibration_score.json").write_text(json.dumps(out, indent=2))
 
 
+def routing_cmd(args):
+    """D33: fit the field-feature score and its cut-offs on the saved TRAIN runs, report TRAIN and the
+    saved EVAL runs, and write the deployed weights to app/agent/routing_score.json. No model calls."""
+    from app.stage_d import routing
+
+    eval_counts = Counter(type_of(i) for i in load_split("eval"))
+    d = routing.build(read_jsonl(OUT / "calibration.jsonl"), read_jsonl(OUT / "eval.jsonl"), eval_counts,
+                      config.D29_ROUTING["threshold"])
+    SAVE.mkdir(parents=True, exist_ok=True)
+    (SAVE / "routing_d33.json").write_text(json.dumps(d, indent=2) + "\n")
+    deployed = {"decision": "D33", "fitted_on": d["train"]["source"], "target": d["deployed_target"],
+                "weights": d["weights"], "threshold": d["threshold"]}
+    config.ROUTING_PATH.write_text(json.dumps(deployed, indent=2) + "\n")
+    print(routing.markdown(d))
+    print(f"\nWrote {SAVE / 'routing_d33.json'} and {config.ROUTING_PATH}")
+
+
 def load_skill(name, version):
     return json.loads(Path(f"skills/{name}/v{version}.json").read_text())
 
@@ -326,7 +345,7 @@ def report_cmd(args):
 def main():
     parser = argparse.ArgumentParser(description="Stage D")
     parser.add_argument("step", choices=["calibrate", "eval", "bot", "judge", "report", "calibrate-score",
-                                         "rerun"])
+                                         "rerun", "routing"])
     parser.add_argument("--types", nargs="+", default=["COUNTERPARTY_MISMATCH", "FIELD_CORRUPTION", "DUPLICATE"])
     parser.add_argument("--skill-version", type=int, default=3)
     parser.add_argument("--cap", type=float, default=6.0, help="hard USD limit for all Stage D steps")
@@ -334,7 +353,8 @@ def main():
     args = parser.parse_args()
     load_dotenv()
     {"calibrate": calibrate_cmd, "eval": eval_cmd, "bot": bot_cmd, "judge": judge_cmd,
-     "report": report_cmd, "calibrate-score": calibrate_score_cmd, "rerun": rerun_cmd}[args.step](args)
+     "report": report_cmd, "calibrate-score": calibrate_score_cmd, "rerun": rerun_cmd,
+     "routing": routing_cmd}[args.step](args)
 
 
 if __name__ == "__main__":

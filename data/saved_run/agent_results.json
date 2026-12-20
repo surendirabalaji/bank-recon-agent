@@ -20,7 +20,7 @@
       "resolution": "escalate",
       "proposed_resolution": "auto-adjust",
       "escalation_reason": "below_threshold",
-      "score": 0.8125
+      "score": 0.8737
     },
     "amount_checks": [
       {
@@ -50,7 +50,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.25,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 2,
@@ -167,7 +168,20 @@
         "latency_s": 3.496,
         "cost_usd": 0.003996
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 0,
+        "payee": "exact",
+        "bank_code": "exact",
+        "reference": "cp_convention",
+        "currency": "same",
+        "amount_difference": "0.00"
+      },
+      "pointed": []
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-002",
@@ -190,7 +204,7 @@
       "resolution": "escalate",
       "proposed_resolution": "auto-adjust",
       "escalation_reason": "below_threshold",
-      "score": 0.8125
+      "score": 0.8737
     },
     "amount_checks": [
       {
@@ -220,7 +234,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.25,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 2,
@@ -340,7 +355,20 @@
         "latency_s": 3.491,
         "cost_usd": 0.004314
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 0,
+        "payee": "exact",
+        "bank_code": "exact",
+        "reference": "cp_convention",
+        "currency": "same",
+        "amount_difference": "0.00"
+      },
+      "pointed": []
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-003",
@@ -369,7 +397,7 @@
       "resolution": "rebook",
       "proposed_resolution": "rebook",
       "escalation_reason": null,
-      "score": 0.9062
+      "score": 0.8748
     },
     "amount_checks": [
       {
@@ -429,7 +457,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.625,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 5,
@@ -645,7 +674,22 @@
         "latency_s": 6.511,
         "cost_usd": 0.006891
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 0,
+        "payee": "exact",
+        "bank_code": "exact",
+        "reference": "cp_convention",
+        "currency": "different",
+        "amount_difference": "-6571.76"
+      },
+      "pointed": [
+        "FX_CONVERSION_ERROR"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-004",
@@ -673,7 +717,7 @@
       "resolution": "escalate",
       "proposed_resolution": "auto-adjust",
       "escalation_reason": "below_threshold",
-      "score": 0.8125
+      "score": 0.8737
     },
     "amount_checks": [
       {
@@ -703,7 +747,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.25,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 2,
@@ -819,7 +864,22 @@
         "latency_s": 3.941,
         "cost_usd": 0.004535
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 0,
+        "payee": "exact",
+        "bank_code": "exact",
+        "reference": "exact",
+        "currency": "same",
+        "amount_difference": "0.00"
+      },
+      "pointed": [
+        "DUPLICATE"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-005",
@@ -847,7 +907,7 @@
       "resolution": "escalate",
       "proposed_resolution": "escalate",
       "escalation_reason": "policy",
-      "score": 0.9062
+      "score": 0.8748
     },
     "amount_checks": [
       {
@@ -877,7 +937,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.625,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 5,
@@ -1081,7 +1142,24 @@
         "latency_s": 3.865,
         "cost_usd": 0.004018
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 0,
+        "payee": "exact",
+        "bank_code": "exact",
+        "reference": "cp_convention",
+        "currency": "same",
+        "amount_difference": "48625.03"
+      },
+      "pointed": [
+        "AMOUNT_MISMATCH",
+        "FEE_DEDUCTION",
+        "FX_FEE"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-006",
@@ -1104,7 +1182,7 @@
       "resolution": "escalate",
       "proposed_resolution": "auto-adjust",
       "escalation_reason": "below_threshold",
-      "score": 0.8125
+      "score": 0.8737
     },
     "amount_checks": [
       {
@@ -1134,7 +1212,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.25,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 2,
@@ -1251,7 +1330,22 @@
         "latency_s": 3.578,
         "cost_usd": 0.004144
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 1,
+        "payee": "exact",
+        "bank_code": "exact",
+        "reference": "cp_convention",
+        "currency": "same",
+        "amount_difference": "0.00"
+      },
+      "pointed": [
+        "VALUE_DATE_MISMATCH"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-007",
@@ -1277,7 +1371,7 @@
       "resolution": "flag-review",
       "proposed_resolution": "flag-review",
       "escalation_reason": null,
-      "score": 0.875
+      "score": 0.8744
     },
     "amount_checks": [
       {
@@ -1307,7 +1401,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.5,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 4,
@@ -1468,7 +1563,16 @@
         "latency_s": 4.193,
         "cost_usd": 0.004298
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": false
+      },
+      "pointed": [
+        "MISSING_MESSAGE"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-008",
@@ -1491,7 +1595,7 @@
       "resolution": "escalate",
       "proposed_resolution": "auto-adjust",
       "escalation_reason": "below_threshold",
-      "score": 0.8125
+      "score": 0.8737
     },
     "amount_checks": [
       {
@@ -1521,7 +1625,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.25,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 2,
@@ -1638,7 +1743,20 @@
         "latency_s": 3.438,
         "cost_usd": 0.004375
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 0,
+        "payee": "exact",
+        "bank_code": "exact",
+        "reference": "cp_convention",
+        "currency": "same",
+        "amount_difference": "0.00"
+      },
+      "pointed": []
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-009",
@@ -1666,7 +1784,7 @@
       "resolution": "auto-adjust",
       "proposed_resolution": "auto-adjust",
       "escalation_reason": null,
-      "score": 0.875
+      "score": 0.8744
     },
     "amount_checks": [
       {
@@ -1696,7 +1814,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.5,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 4,
@@ -1849,7 +1968,25 @@
         "latency_s": 4.057,
         "cost_usd": 0.004444
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 1,
+        "payee": "unknown",
+        "bank_code": "unknown",
+        "reference": "unknown",
+        "currency": "same",
+        "amount_difference": "-15.00"
+      },
+      "pointed": [
+        "AMOUNT_MISMATCH",
+        "FEE_DEDUCTION",
+        "FX_FEE",
+        "VALUE_DATE_MISMATCH"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-010",
@@ -1879,7 +2016,7 @@
       "resolution": "flag-review",
       "proposed_resolution": "flag-review",
       "escalation_reason": null,
-      "score": 0.875
+      "score": 0.8744
     },
     "amount_checks": [
       {
@@ -1934,7 +2071,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.5,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 4,
@@ -2092,7 +2230,25 @@
         "latency_s": 5.925,
         "cost_usd": 0.005753
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 1,
+        "payee": "unknown",
+        "bank_code": "unknown",
+        "reference": "unknown",
+        "currency": "same",
+        "amount_difference": "-4000.00"
+      },
+      "pointed": [
+        "AMOUNT_MISMATCH",
+        "FEE_DEDUCTION",
+        "FX_FEE",
+        "VALUE_DATE_MISMATCH"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-011",
@@ -2121,7 +2277,7 @@
       "resolution": "flag-review",
       "proposed_resolution": "flag-review",
       "escalation_reason": null,
-      "score": 0.8438
+      "score": 0.8741
     },
     "amount_checks": [
       {
@@ -2176,7 +2332,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.375,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 3,
@@ -2299,7 +2456,25 @@
         "latency_s": 5.682,
         "cost_usd": 0.005706
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 2,
+        "payee": "unknown",
+        "bank_code": "unknown",
+        "reference": "unknown",
+        "currency": "same",
+        "amount_difference": "700.00"
+      },
+      "pointed": [
+        "AMOUNT_MISMATCH",
+        "FEE_DEDUCTION",
+        "FX_FEE",
+        "VALUE_DATE_MISMATCH"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-012",
@@ -2328,7 +2503,7 @@
       "resolution": "flag-review",
       "proposed_resolution": "flag-review",
       "escalation_reason": null,
-      "score": 0.875
+      "score": 0.8744
     },
     "amount_checks": [
       {
@@ -2383,7 +2558,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.5,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 4,
@@ -2540,7 +2716,25 @@
         "latency_s": 5.274,
         "cost_usd": 0.005398
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 2,
+        "payee": "unknown",
+        "bank_code": "unknown",
+        "reference": "unknown",
+        "currency": "same",
+        "amount_difference": "300.00"
+      },
+      "pointed": [
+        "AMOUNT_MISMATCH",
+        "FEE_DEDUCTION",
+        "FX_FEE",
+        "VALUE_DATE_MISMATCH"
+      ]
+    },
+    "score_version": "d33"
   },
   {
     "ledger_id": "L-013",
@@ -2568,7 +2762,7 @@
       "resolution": "flag-review",
       "proposed_resolution": "flag-review",
       "escalation_reason": null,
-      "score": 0.875
+      "score": 0.8744
     },
     "amount_checks": [
       {
@@ -2618,7 +2812,8 @@
       "validation": 1.0,
       "skill_agreement": 1.0,
       "query_coverage": 0.5,
-      "sum_check": 1.0
+      "sum_check": 1.0,
+      "field_agreement": 1.0
     },
     "validation_notes": [],
     "queries_used": 4,
@@ -2764,6 +2959,24 @@
         "latency_s": 7.064,
         "cost_usd": 0.00703
       }
-    ]
+    ],
+    "score_fields": {
+      "features": {
+        "row": true,
+        "date_delta_days": 1,
+        "payee": "unknown",
+        "bank_code": "unknown",
+        "reference": "unknown",
+        "currency": "same",
+        "amount_difference": "-6.75"
+      },
+      "pointed": [
+        "AMOUNT_MISMATCH",
+        "FEE_DEDUCTION",
+        "FX_FEE",
+        "VALUE_DATE_MISMATCH"
+      ]
+    },
+    "score_version": "d33"
   }
 ]

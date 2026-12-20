@@ -1,0 +1,269 @@
+{
+  "decision": "D33",
+  "model_calls": 0,
+  "lambda": 1.0,
+  "weights": {
+    "intercept": -2.0021,
+    "field_agreement": 3.8446,
+    "process": 0.1123
+  },
+  "threshold": 0.8741,
+  "deployed_target": 0.95,
+  "cutoffs": {
+    "0.95": {
+      "threshold": 0.8741,
+      "kept": 15,
+      "kept_weight": 15.0,
+      "accuracy": 1.0
+    },
+    "0.9": {
+      "threshold": 0.8689,
+      "kept": 59,
+      "kept_weight": 59.0,
+      "accuracy": 0.9322033898305084
+    }
+  },
+  "train": {
+    "source": "100 saved TRAIN calibration runs (D28), skill v2",
+    "field_agreement_vs_right": {
+      "agree=1 right=1": 65,
+      "agree=1 right=0": 5,
+      "agree=0 right=1": 0,
+      "agree=0 right=0": 30
+    },
+    "crossval_5_fold": {
+      "0.95": {
+        "not_escalated": 26,
+        "right_not_escalated": 23,
+        "accuracy_not_escalated": 0.8846153846153846,
+        "dangerous_slipped": 0
+      },
+      "0.9": {
+        "not_escalated": 59,
+        "right_not_escalated": 55,
+        "accuracy_not_escalated": 0.9322033898305084,
+        "dangerous_slipped": 0
+      }
+    },
+    "outcomes": {
+      "d33_95": {
+        "n": 100,
+        "threshold": 0.8741,
+        "verified": 69,
+        "verified_escalated": 69,
+        "verified_escalated_share": 1.0,
+        "escalated": 85,
+        "escalation_rate": 0.85,
+        "not_escalated": 15,
+        "right_not_escalated": 15,
+        "accuracy_not_escalated": 1.0,
+        "wrong_not_escalated": 0,
+        "wrong_rate_not_escalated": 0.0,
+        "wrong_not_escalated_types": [],
+        "dangerous": 20,
+        "dangerous_slipped": 0
+      },
+      "d33_90": {
+        "n": 100,
+        "threshold": 0.8689,
+        "verified": 69,
+        "verified_escalated": 30,
+        "verified_escalated_share": 0.43478260869565216,
+        "escalated": 41,
+        "escalation_rate": 0.41,
+        "not_escalated": 59,
+        "right_not_escalated": 55,
+        "accuracy_not_escalated": 0.9322033898305084,
+        "wrong_not_escalated": 4,
+        "wrong_rate_not_escalated": 0.06779661016949153,
+        "wrong_not_escalated_types": [
+          "VALUE_DATE_MISMATCH called MATCH",
+          "VALUE_DATE_MISMATCH called MATCH",
+          "VALUE_DATE_MISMATCH called MATCH",
+          "VALUE_DATE_MISMATCH called MATCH"
+        ],
+        "dangerous": 20,
+        "dangerous_slipped": 0
+      },
+      "d29": {
+        "n": 100,
+        "threshold": 0.8438,
+        "verified": 69,
+        "verified_escalated": 69,
+        "verified_escalated_share": 1.0,
+        "escalated": 85,
+        "escalation_rate": 0.85,
+        "not_escalated": 15,
+        "right_not_escalated": 15,
+        "accuracy_not_escalated": 1.0,
+        "wrong_not_escalated": 0,
+        "wrong_rate_not_escalated": 0.0,
+        "wrong_not_escalated_types": [],
+        "dangerous": 20,
+        "dangerous_slipped": 0
+      }
+    }
+  },
+  "eval": {
+    "label": "follow-up check after seeing EVAL (official results: D28, commit b18c2b1)",
+    "source": "141 paired saved EVAL runs (D28), per config",
+    "outcomes": {
+      "skills": {
+        "d33_95": {
+          "n": 141,
+          "threshold": 0.8741,
+          "verified": 98,
+          "verified_escalated": 98,
+          "verified_escalated_share": 1.0,
+          "escalated": 110,
+          "escalation_rate": 0.7801418439716312,
+          "not_escalated": 31,
+          "right_not_escalated": 30,
+          "accuracy_not_escalated": 0.967741935483871,
+          "wrong_not_escalated": 1,
+          "wrong_rate_not_escalated": 0.03225806451612903,
+          "wrong_not_escalated_types": [
+            "MATCH called AMOUNT_MISMATCH"
+          ],
+          "dangerous": 28,
+          "dangerous_slipped": 0
+        },
+        "d33_90": {
+          "n": 141,
+          "threshold": 0.8689,
+          "verified": 98,
+          "verified_escalated": 44,
+          "verified_escalated_share": 0.4489795918367347,
+          "escalated": 44,
+          "escalation_rate": 0.3120567375886525,
+          "not_escalated": 97,
+          "right_not_escalated": 91,
+          "accuracy_not_escalated": 0.9381443298969072,
+          "wrong_not_escalated": 6,
+          "wrong_rate_not_escalated": 0.061855670103092786,
+          "wrong_not_escalated_types": [
+            "MATCH called AMOUNT_MISMATCH",
+            "VALUE_DATE_MISMATCH called MATCH",
+            "VALUE_DATE_MISMATCH called MATCH",
+            "VALUE_DATE_MISMATCH called MATCH",
+            "VALUE_DATE_MISMATCH called MATCH",
+            "VALUE_DATE_MISMATCH called MATCH"
+          ],
+          "dangerous": 28,
+          "dangerous_slipped": 0
+        },
+        "d29": {
+          "n": 141,
+          "threshold": 0.8438,
+          "verified": 98,
+          "verified_escalated": 98,
+          "verified_escalated_share": 1.0,
+          "escalated": 110,
+          "escalation_rate": 0.7801418439716312,
+          "not_escalated": 31,
+          "right_not_escalated": 30,
+          "accuracy_not_escalated": 0.967741935483871,
+          "wrong_not_escalated": 1,
+          "wrong_rate_not_escalated": 0.03225806451612903,
+          "wrong_not_escalated_types": [
+            "MATCH called AMOUNT_MISMATCH"
+          ],
+          "dangerous": 28,
+          "dangerous_slipped": 0
+        }
+      },
+      "no_skills": {
+        "d33_95": {
+          "n": 141,
+          "threshold": 0.8741,
+          "verified": 98,
+          "verified_escalated": 98,
+          "verified_escalated_share": 1.0,
+          "escalated": 103,
+          "escalation_rate": 0.7304964539007093,
+          "not_escalated": 38,
+          "right_not_escalated": 37,
+          "accuracy_not_escalated": 0.9736842105263158,
+          "wrong_not_escalated": 1,
+          "wrong_rate_not_escalated": 0.02631578947368421,
+          "wrong_not_escalated_types": [
+            "MATCH called AMOUNT_MISMATCH"
+          ],
+          "dangerous": 28,
+          "dangerous_slipped": 0
+        },
+        "d33_90": {
+          "n": 141,
+          "threshold": 0.8689,
+          "verified": 98,
+          "verified_escalated": 59,
+          "verified_escalated_share": 0.6020408163265306,
+          "escalated": 59,
+          "escalation_rate": 0.41843971631205673,
+          "not_escalated": 82,
+          "right_not_escalated": 78,
+          "accuracy_not_escalated": 0.9512195121951219,
+          "wrong_not_escalated": 4,
+          "wrong_rate_not_escalated": 0.04878048780487805,
+          "wrong_not_escalated_types": [
+            "MATCH called AMOUNT_MISMATCH",
+            "VALUE_DATE_MISMATCH called MATCH",
+            "VALUE_DATE_MISMATCH called MATCH",
+            "VALUE_DATE_MISMATCH called MATCH"
+          ],
+          "dangerous": 28,
+          "dangerous_slipped": 0
+        },
+        "d29": {
+          "n": 141,
+          "threshold": 0.8438,
+          "verified": 98,
+          "verified_escalated": 98,
+          "verified_escalated_share": 1.0,
+          "escalated": 103,
+          "escalation_rate": 0.7304964539007093,
+          "not_escalated": 38,
+          "right_not_escalated": 37,
+          "accuracy_not_escalated": 0.9736842105263158,
+          "wrong_not_escalated": 1,
+          "wrong_rate_not_escalated": 0.02631578947368421,
+          "wrong_not_escalated_types": [
+            "MATCH called AMOUNT_MISMATCH"
+          ],
+          "dangerous": 28,
+          "dangerous_slipped": 0
+        }
+      }
+    },
+    "weighted_to_eval_mix": {
+      "skills": {
+        "d33_95": {
+          "escalation_rate": 0.8188333333333334,
+          "accuracy_not_escalated": 0.8072677092916283
+        },
+        "d33_90": {
+          "escalation_rate": 0.1369642857142857,
+          "accuracy_not_escalated": 0.9326436305952134
+        },
+        "d29": {
+          "escalation_rate": 0.8188333333333334,
+          "accuracy_not_escalated": 0.8072677092916283
+        }
+      },
+      "no_skills": {
+        "d33_95": {
+          "escalation_rate": 0.7918690476190475,
+          "accuracy_not_escalated": 0.8322370302579649
+        },
+        "d33_90": {
+          "escalation_rate": 0.31207738095238097,
+          "accuracy_not_escalated": 0.9289960284154329
+        },
+        "d29": {
+          "escalation_rate": 0.7918690476190475,
+          "accuracy_not_escalated": 0.8322370302579649
+        }
+      }
+    }
+  }
+}

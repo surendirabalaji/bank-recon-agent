@@ -92,6 +92,35 @@ These were designed after the official numbers above were known, so they are ind
   0 -> 9 of 13, field corruption typed right 2 -> 5 of 12, duplicates typed right 8 -> 5 of 12 (the missed
   duplicates were escalated as skill conflicts, none auto-resolved).
 
+### Routing score with field features (D33, no model calls)
+
+Python now compares the matched bank row with the ledger row field by field: date difference, payee
+(exact, similar, different), the bank code in the description vs the account, reference (exact copy, the
+counterparty's `CP-` convention, other), currency, and amount difference
+([`app/agent/fields.py`](app/agent/fields.py)). **Field agreement** = 1 when the answer's type explains
+exactly the differences found. The score is `1 / (1 + exp(-(b0 + b1 * field agreement + b2 * process)))`,
+where process is the old D29 average; b0, b1, b2 are fitted on the 100 saved TRAIN runs
+(`python -m app.stage_d routing`, results in `data/stage_d/routing_d33.json`).
+
+- On TRAIN, all 30 answers that disagree with the fields are wrong; 65 of the 70 that agree are right.
+  The 5 others are 4 VALUE_DATE_MISMATCH cases with no visible date difference, and one MATCH with a
+  small amount difference.
+- Escalated = sent to a person for any reason. Dangerous = COUNTERPARTY or BENEFICIARY mismatch let through wrong.
+
+| | Cut-off | Verified escalated | Escalated (all) | Right of not escalated | Dangerous slipped |
+|---|---|---|---|---|---|
+| TRAIN, D33 at 95% (deployed) | 0.8741 | 69/69 (100%) | 85/100 | 15/15 | 0 of 20 |
+| TRAIN, D33 at 90% | 0.8689 | 30/69 (43%) | 41/100 | 55/59 (93%) | 0 of 20 |
+| TRAIN, D29 (fallback) | 0.8438 | 69/69 (100%) | 85/100 | 15/15 | 0 of 20 |
+| EVAL follow-up, D33 at 95% | 0.8741 | 98/98 (100%) | 110/141 | 30/31 (97%) | 0 of 28 |
+| EVAL follow-up, D33 at 90% | 0.8689 | 44/98 (45%) | 44/141 | 91/97 (94%) | 0 of 28 |
+| EVAL follow-up, D29 (fallback) | 0.8438 | 98/98 (100%) | 110/141 | 30/31 (97%) | 0 of 28 |
+
+EVAL rows: skill v2, the 141 paired D28 cases, plain counts on the stratified sample (weighted to the EVAL
+mix, the 90% cut-off escalates 14% and is 93% right on the rest). At the 95% cut-off the new score sends
+exactly the same items to a person as D29. The 95% is also not robust: in 5-fold cross-validation on TRAIN the
+held-out answers kept at that cut-off were 88% right; at 90% they were 93%.
+
 ## How it was evaluated
 
 - **Splits.** TRAIN for everything that is tuned: the resolution policy, skills, and thresholds. EVAL only for
@@ -105,17 +134,19 @@ These were designed after the official numbers above were known, so they are ind
 - **Spend cap.** A case starts only if the spend so far, plus a worst-case allowance for running cases,
   stays under the cap; jobs are interleaved by type so a stop leaves a balanced, paired subset.
 
-## Current settings (D30)
+## Current settings (D30, D33)
 
-- Escalation routes on the Python score, threshold 0.8438. **Every 2-query short check (bot status Verified)
-  goes to a person.** The score cannot tell a right short-check MATCH from a wrong one, and this is accepted
-  for now.
+- Escalation routes on the D33 Python score (field agreement + process checks), cut-off 0.8741 for the 95%
+  target. **Every 2-query short check (bot status Verified) still goes to a person**, as accepted in D30.
+  The 90% cut-off (0.8689) would cut that to about 45%, but it is not deployed without the user's decision.
+  The old D29 score is a fallback: `ROUTING_SCORE=d29`.
 - Skill `reference-convention` **v3** is active (approved by a person). `approve` requires the held-out
   Python tests and a held-out agent test: with vs without the skill, no flagged case may turn into MATCH.
 - The saved demo run (`data/saved_run/agent_results.json`) was recorded with v3 and score routing (D31):
   all 13 items are classified right, and 6 go to a person: the 5 Verified short checks (including L-004
   and L-008) and L-005 (AMOUNT_MISMATCH, by policy). The earlier v2 recording is kept as
-  `agent_results.v2.json`.
+  `agent_results.v2.json`. Its scores were recomputed with the D33 score (`python -m app.agent.run --rescore`,
+  no model calls). The same 6 items go to a person; the D29-scored file is `agent_results.d29.json`.
 
 ## Limitations
 
@@ -129,13 +160,17 @@ These were designed after the official numbers above were known, so they are ind
   grades, J-07 (`SSBMLWBIXXX` vs account `HLBKRSEOSEX`) and J-17 (`GOLDENGATE-501` vs `DEUTDEFFXXX`) were rated
   partly for this reason; the judge called J-17 supported and graded J-07 partly for an unrelated reason. Both
   are COUNTERPARTY_MISMATCH cases (the agent said FIELD_CORRUPTION and MATCH), which fits the agent's weak
-  counterparty results.
+  counterparty results. Since D33, Python's routing score compares the bank code itself, so such answers go to a
+  person; the explanations and the judge still do not.
+- **Invisible value-date mismatches.** Some VALUE_DATE_MISMATCH cases have the same date in both rows. No field
+  check can see them, and they are the only wrong answers the 90% cut-off lets through.
 
 ## Future work
 
 - **Bigger Verified budget, then recalibrate.** Give Verified items more than 2 queries so that a MATCH is
   backed by a full check. Recalibrate the routing score on fresh TRAIN cases, then evaluate once on a new
-  EVAL sample. This is the fix for sending every short check to a person.
+  EVAL sample. This is the fix for sending every short check to a person. Alternatively, deploy D33's 90%
+  cut-off, which already keeps most correct short checks away from a person on TRAIN.
 - Have the investigator compare the description's bank code with the account, and give the judge the same
   check, then re-measure judge-human agreement.
 - Evaluate v3 on all types, MATCH included (the follow-up reran only 3 types).

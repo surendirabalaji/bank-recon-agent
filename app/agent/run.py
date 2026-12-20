@@ -1,6 +1,7 @@
 """Run the investigator on every ledger item (Stage A).
 
     python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004] [--no-skills] [--cap USD]
+    python -m app.agent.run --rescore data/saved_run/agent_results.json   # Python routing only, no model
 
 Reads only ledger.csv, bank.csv, and the bot's statuses. Never opens the answer key.
 Writes output/agent_results.json (answers + scratchpads) and output/agent_trace.jsonl.
@@ -9,6 +10,7 @@ Writes output/agent_results.json (answers + scratchpads) and output/agent_trace.
 import argparse
 import json
 import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -46,6 +48,31 @@ def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, i
                "latency_s": round(time.monotonic() - start, 3), **result}, inv.items
 
 
+def rescore(results, ledger_csv, bank_csv, threshold=config.ESCALATION_THRESHOLD):
+    """Recompute Python's routing score (config.ROUTING) on saved answers. The model's answers are not
+    changed and no model is called; only the score, its parts, and below_threshold routing are redone."""
+    from app.agent.score import routing_score
+
+    ledger = read_rows(ledger_csv, LEDGER_COLUMNS)
+    bank = read_rows(bank_csv, BANK_COLUMNS)
+    out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for r in results:
+            target = next(t for t in ledger if t["id"] == r["ledger_id"])
+            tables = build_snapshot(target, ledger, bank, Path(tmp) / f"{target['id']}.sqlite", config.WINDOW_DAYS)
+            a = r["answer"]
+            if a["escalation_reason"] == "below_threshold":  # undo the old score's routing first
+                a = a | {"escalation_reason": None, "resolution": a["proposed_resolution"]}
+            s = routing_score(a, len(r["validation_notes"]), r["skill_conflicts"], r["queries_used"],
+                              target, tables["bank"])
+            a = a | {"score": s["score"]}
+            if threshold is not None and a["escalation_reason"] is None and a["score"] < threshold:
+                a |= {"resolution": "escalate", "escalation_reason": "below_threshold"}
+            out.append(r | {"answer": a, "score_parts": s["parts"], "score_fields": s["fields"],
+                            "score_version": config.ROUTING["version"]})
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     load_dotenv()  # AGENT_MODEL (optional) and OPENAI_API_KEY; the key is read by the client, never logged
@@ -56,7 +83,14 @@ def main():
     parser.add_argument("--only", nargs="*", help="investigate only these ledger ids")
     parser.add_argument("--no-skills", action="store_true", help="ignore active skills (for comparisons)")
     parser.add_argument("--cap", type=float, help="USD limit: stop before an item that could pass it")
+    parser.add_argument("--rescore", metavar="RESULTS_JSON",
+                        help="recompute the routing score of saved results in place (no model calls)")
     args = parser.parse_args()
+    if args.rescore:
+        path = Path(args.rescore)
+        path.write_text(json.dumps(rescore(json.loads(path.read_text()), config.LEDGER_CSV, config.BANK_CSV), indent=2))
+        print(f"Rescored {path} with the {config.ROUTING['version']} score, threshold {config.ESCALATION_THRESHOLD}.")
+        return
 
     if args.model not in config.MODELS:  # a bad AGENT_MODEL in .env bypasses argparse's choices
         raise SystemExit(f"Unknown model {args.model!r}. Choose one of: {', '.join(sorted(config.MODELS))}")

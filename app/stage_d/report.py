@@ -15,18 +15,25 @@ PAIRED = ["verdict_accuracy", "type_accuracy", "r_w", "accuracy_not_escalated", 
           "cost_usd_per_case"]
 
 
-def record_score(r):
-    """Recompute a saved run's D29 routing score from its own snapshot (Python only, no model call)."""
+def snapshot_rows(path, ledger_id="L-1"):
+    """(target ledger row, bank rows) from a saved snapshot, read-only."""
     import sqlite3
 
-    from app.agent.score import routing_score
-
-    conn = sqlite3.connect(f"file:{r['snapshot']}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
-    target = dict(conn.execute("SELECT * FROM ledger WHERE id = 'L-1'").fetchone())
+    target = dict(conn.execute("SELECT * FROM ledger WHERE id = ?", (ledger_id,)).fetchone())
     bank = [dict(b) for b in conn.execute("SELECT * FROM bank")]
     conn.close()
-    return routing_score(r["answer"], r["retries"], r["skill_conflicts"], r["queries_used"], target, bank)
+    return target, bank
+
+
+def record_score(r, weights=None):
+    """Recompute a saved run's routing score from its own snapshot (Python only, no model call).
+    weights None = the D29 score (the D29 sections below always use it); D33 passes fitted weights."""
+    from app.agent.score import routing_score
+
+    target, bank = snapshot_rows(r["snapshot"])
+    return routing_score(r["answer"], r["retries"], r["skill_conflicts"], r["queries_used"], target, bank, weights)
 
 
 def score_routed(r, threshold):

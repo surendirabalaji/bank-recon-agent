@@ -52,12 +52,19 @@ def test_blocking_evidence_escalates_but_keeps_proposal_and_confidence(tmp_path)
 
 
 def test_threshold_escalates_a_low_routing_score(tmp_path):
-    # 1 query of 8 (coverage 0.125), valid, no skill conflict, fee difference agrees: score 0.78
+    # 1 query of 8 (coverage 0.125), valid, no skill conflict, fee difference agrees with the sums and
+    # with the fields (amount differs): the score is whatever the deployed version gives, below 0.9.
+    from app.agent import config
+    from app.agent.score import combine
+
     result = run(tmp_path, [QUERY, final(FEE_ANSWER)], threshold=0.9)[0]
     a = result["answer"]
-    assert (a["resolution"], a["escalation_reason"], a["score"]) == ("escalate", "below_threshold", 0.7812)
     assert result["score_parts"] == {"validation": 1.0, "skill_agreement": 1.0, "query_coverage": 0.125,
-                                     "sum_check": 1.0}
+                                     "sum_check": 1.0, "field_agreement": 1.0}
+    assert a["score"] == combine(result["score_parts"], config.ROUTING["weights"]) < 0.9
+    assert (a["resolution"], a["escalation_reason"]) == ("escalate", "below_threshold")
+    assert result["score_version"] == config.ROUTING["version"]
+    assert "FEE_DEDUCTION" in result["score_fields"]["pointed"]
 
 
 def test_model_confidence_no_longer_routes(tmp_path):

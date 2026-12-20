@@ -8,6 +8,7 @@ import json
 
 from pydantic import ValidationError
 
+from app.agent import config
 from app.agent.prompts import INSTRUCTIONS, case_message
 from app.agent.skills import conflicts, evidence_text, run_skill
 from app.agent.provider import estimate_cost
@@ -130,13 +131,14 @@ class Investigation:
                 result = {"answer": escalation(["a valid answer: " + e for e in errors]),
                           "amount_checks": [], "raw_reason": None, "skill_conflicts": []}
 
-        # D29: Python's routing score, not the model's confidence, decides below_threshold.
+        # D29/D33: Python's routing score, not the model's confidence, decides below_threshold.
         scored = routing_score(result["answer"], len(notes), result["skill_conflicts"], self.queries_used,
                                self.target, self.tables["bank"])
         answer = result["answer"] | {"score": scored["score"]}
         if self.threshold is not None and answer["escalation_reason"] is None and answer["score"] < self.threshold:
             answer |= {"resolution": "escalate", "escalation_reason": "below_threshold"}
-        result = result | {"answer": answer, "score_parts": scored["parts"]}
+        result = result | {"answer": answer, "score_parts": scored["parts"], "score_fields": scored["fields"],
+                           "score_version": config.ROUTING["version"]}
 
         return {**result, "validation_notes": notes, "queries_used": self.queries_used,
                 "budget": self.budget, "skills": self.skills, "skill_evidence": self.skill_evidence,

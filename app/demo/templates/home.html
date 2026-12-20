@@ -111,9 +111,10 @@
     <td><a href="{{ url_for('item', ledger_id=r.id) }}#scratchpad">open</a></td></tr>{% endfor %}
 </table></div>
 <p><small class="note">Green: classified right and handled automatically. Amber: classified right, but Python sends it to a person.
-  Red: classified wrong. Score is Python's routing score (validation, skill agreement, query coverage, sum check; D29); below
-  {{ threshold }} the item goes to a person. A Verified item gets a 2-query short check, which scores at most 0.81, so every
-  short check goes to a person (accepted for now, D30). <code>policy</code> = the type itself always needs a person (AMOUNT_MISMATCH).</small></p>
+  Red: classified wrong. Score is Python's routing score (D33): whether the answer explains the field differences Python finds
+  (date, payee, bank code, reference, currency, amount), combined with validation, skill agreement, query coverage and the sum
+  check. Below {{ threshold }} the item goes to a person. At the 95% cut-off a 2-query short check still falls just below it, so
+  every short check goes to a person (accepted for now, D30). <code>policy</code> = the type itself always needs a person (AMOUNT_MISMATCH).</small></p>
 {% endif %}
 
 {% elif step == 'review' %}
@@ -188,13 +189,26 @@
 </div>
 {% if s.d29 %}{% set c = s.d29.calibration.weightings['stratified sample']['0.95'] %}
 <div class="card">
-  <h3 style="margin-top:0">Current settings <span class="muted">(D29, D30)</span></h3>
+  <h3 style="margin-top:0">Current settings <span class="muted">(D29, D30, D33)</span></h3>
   <ul>
+    {% if d.d33 %}{% set r33 = d.d33 %}{% set t95 = r33.train.outcomes.d33_95 %}{% set t90 = r33.train.outcomes.d33_90 %}
+    <li><b>Escalation (D33):</b> Python routes on its own score, not the model's confidence. The score checks whether the answer explains
+      the field differences Python finds (date, payee, bank code vs account, reference, currency, amount) and combines that with
+      validation, skill agreement, query coverage and the sum check: three numbers fitted on the 100 saved TRAIN runs, no model calls.
+      Cut-off {{ r33.threshold }} (95% target on TRAIN): {{ t95.right_not_escalated }}/{{ t95.not_escalated }} kept answers right,
+      but in 5-fold cross-validation only {{ '%.0f'|format(100 * r33.train.crossval_5_fold['0.95'].accuracy_not_escalated) }}%, so 95% is not reliably reached.
+      The old D29 score is kept as a fallback (<code>ROUTING_SCORE=d29</code>).</li>
+    <li><b>Every 2-query short check still goes to a person</b> at the 95% cut-off. The 90% cut-off ({{ r33.cutoffs['0.9'].threshold }}) would
+      send {{ '%.0f'|format(100 * t90.verified_escalated_share) }}% of Verified items to a person instead of 100%, at
+      {{ '%.0f'|format(100 * t90.accuracy_not_escalated) }}% right on the rest (TRAIN); its only misses are value-date mismatches with no
+      visible date difference. Not deployed: that is a decision for the user.</li>
+    {% else %}
     <li><b>Escalation:</b> Python routes on its own score (validation, skill agreement, query coverage, sum check), not the model's confidence.
       Threshold {{ s.d29.threshold }}, calibrated on the saved TRAIN runs with no model calls: {{ '%.0f'|format(100 * c.accuracy) }}% of kept answers right,
       {{ '%.0f'|format(100 * c.coverage) }}% of cases kept.</li>
     <li><b>Every 2-query short check goes to a person.</b> The score cannot tell a right short-check MATCH from a wrong one; accepted for now
       (future work: a bigger Verified budget, then recalibrate).</li>
+    {% endif %}
     <li><b>Skill v3 is active:</b> the counterparty-reference signal now says "reference consistent, other fields still need checking"
       and never implies MATCH.</li>
   </ul>
@@ -204,7 +218,14 @@
   <h3 style="margin-top:0">Follow-up check after seeing EVAL <span class="muted">(not official results)</span></h3>
   <p class="muted">Designed after the official EVAL numbers were seen, so these numbers are indicative only.</p>
   <ul>
-    <li>Score routing applied to the official EVAL answers: {{ '%.0f'|format(100 * e.uncertain_escalation_rate.value) }}% sent to a person as unsure;
+    {% if d.d33 %}{% set ev = d.d33.eval.outcomes.skills %}
+    <li>D33 score on the same EVAL answers (skill v2, {{ ev.d33_95.n }} cases): at the 95% cut-off {{ ev.d33_95.escalated }} sent to a person,
+      {{ ev.d33_95.right_not_escalated }}/{{ ev.d33_95.not_escalated }} of the rest right (the same items as D29);
+      at the 90% cut-off {{ ev.d33_90.escalated }} sent to a person ({{ ev.d33_90.verified_escalated }}/{{ ev.d33_90.verified }} Verified),
+      {{ ev.d33_90.right_not_escalated }}/{{ ev.d33_90.not_escalated }} right. Counterparty and beneficiary cases let through wrong:
+      {{ ev.d33_95.dangerous_slipped }} and {{ ev.d33_90.dangerous_slipped }} of {{ ev.d33_95.dangerous }}.</li>
+    {% endif %}
+    <li>D29 score routing applied to the official EVAL answers: {{ '%.0f'|format(100 * e.uncertain_escalation_rate.value) }}% sent to a person as unsure;
       the rest {{ '%.0f'|format(100 * e.accuracy_not_escalated.value) }}% right
       [{{ '%.0f'|format(100 * e.accuracy_not_escalated.ci[0]) }}, {{ '%.0f'|format(100 * e.accuracy_not_escalated.ci[1]) }}] (target 95%, not met).</li>
     <li>Skill v3 rerun on {{ s.d29.rerun.cases }} counterparty, field-corruption and duplicate cases: counterparty flagged
