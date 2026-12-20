@@ -61,7 +61,7 @@ def form_for(client, ledger_id="L-1"):
 
 def test_import_is_idempotent(setup):
     app, conn, tmp_path, _ = setup
-    assert [e["kind"] for e in db.events(conn)] == ["bot_result", "agent_suggestion"]
+    assert [e["kind"] for e in db.events(conn)] == ["skill_decision"] * 4 + ["bot_result", "agent_suggestion"]
     assert import_results(conn, tmp_path / "bot.json", tmp_path / "agent.json") == 0
 
 

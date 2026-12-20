@@ -129,8 +129,9 @@
   (date, payee, bank code, reference, currency, amount), combined with validation, skill agreement, query coverage and the sum
   check. Below {{ threshold }} (the 90% cut-off, D34) the item goes to a person, so an answer that contradicts the fields always does.
   A short check that agrees with the fields is not escalated. <code>policy</code> = the type itself always needs a person (AMOUNT_MISMATCH).
-  <b>Tested:</b> the agent's SQL cannot write to the ledger or bank data; every write it tries is rejected
-  (<code>tests/test_safety_claims.py</code>).</small></p>
+  <b>Tested</b> (<code>tests/test_safety_claims.py</code>): the agent's SQL cannot write to the ledger or bank data; every
+  write it tries is rejected. Every row it cites was either returned as a table row by one of its queries (an id typed into
+  the SQL does not count) or provided by Python (the target row, approved-skill evidence), and the review screen labels which.</small></p>
 {% endif %}
 {% for w in walkthroughs %}{% set a = w.answer %}
 <div class="walk" id="walk-{{ w.id }}">
@@ -151,6 +152,7 @@ params {{ q.params }} -> {{ q.outcome }}: {{ q.returned_row_ids|join(', ') or 'n
       payee {{ f.payee }}, bank code {{ f.bank_code }}, reference {{ f.reference }}, currency {{ f.currency }}: points to
       {{ w.fields.pointed|join(', ') or 'nothing' }}.{% if a.exception_type in ('SPLIT_PAYMENT', 'COMBINED_PAYMENT') %} (A split payment spans several rows,
       so its exact sums are what count.){% endif %}{% else %}Not recorded for this run.{% endif %}</li>
+    {% if w.cited %}<li><b>Where each cited row came from.</b> {% for row, how in w.cited.items() %}{{ row }}: {{ how }}{{ '; ' if not loop.last }}{% endfor %}.</li>{% endif %}
     <li><b>The agent's answer: {{ a.exception_type or a.verdict }}</b> {{ '(right)' if w.right else '(wrong)' }}. "{{ a.reason }}"</li>
     <li><b>Routing.</b> Score {{ '%.4f'|format(a.score) if a.score is defined else '-' }} against the cut-off {{ w.threshold }};
       policy resolution <code>{{ a.proposed_resolution }}</code>.

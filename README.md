@@ -73,6 +73,12 @@ as SQL), which a person must approve before the AI may use them
 - **Nothing becomes final without a person.** The only code that records a decision is the review page, and
   it needs a reviewer's name and an explicit approve or reject. Replaying the whole demo (bot and agent)
   records no decision and leaves all 13 items pending.
+- **Every row the AI cites was shown to it, and the record says how** (D35). A cited row is accepted only if
+  one of the agent's queries returned it as a table row (its id read from a table's id column; an id typed
+  into the SQL, as a literal, a parameter or built from pieces, does not count), or if Python provided it: the
+  target row, or a row listed in approved-skill evidence. The review page labels each cited row "retrieved by
+  agent" or "provided by Python". Skill evidence lists every bank row in the snapshot by id and signal, so with
+  a skill active a bank row can be cited without the agent querying its fields; the label shows when that happened.
 
 ## How it works (architecture)
 
@@ -107,9 +113,9 @@ Step by step, for one ledger item:
 | 2 | **Python** | Builds a small read-only database (snapshot) with only this item and nearby rows from the same account. Labels and answers are never copied in. |
 | 3 | **Python** | Runs any approved skills against the snapshot and passes their results to the AI as evidence. |
 | 4 | **AI investigator** (OpenAI model) | Writes SQL queries against the snapshot, reads the results, and returns a verdict, an exception type, the rows it relied on, and a reason. It has a fixed query budget. |
-| 5 | **Python** | Checks the answer: cited rows must exist in the snapshot, money figures are recomputed. Picks the resolution from a policy table. Computes a **routing score** that decides whether a person must look at it. |
+| 5 | **Python** | Checks the answer: each cited row must have been returned as a table row by the agent's queries or provided by Python, money figures are recomputed. Picks the resolution from a policy table. Computes a **routing score** that decides whether a person must look at it. |
 | 6 | **Human reviewer** | Sees the suggestion, the evidence rows and the AI's working notes, then approves or rejects (rejecting requires a correction). |
-| 7 | **Audit log** | Records bot result, AI suggestion and human decision as separate rows. Database triggers block edits and deletes. |
+| 7 | **Audit log** | Records bot result, AI suggestion and human decision as separate rows, plus skill approvals, rejections and supersessions. Database triggers block edits and deletes. |
 
 **Why the AI can't cheat:** the bot and the AI only ever read `ledger.csv` and `bank.csv`. The answer
 key (`answer_key.csv`) and the raw dataset are used only by the scoring scripts, after predictions are saved.
@@ -177,7 +183,7 @@ data/          demo data, data-building scripts, the saved demo run, evaluation 
 skills/        versioned skills, one JSON file per version (draft / tested / active / rejected)
 tests/         pytest tests
 docs/          business value and skill lifecycle write-ups
-DECISIONS.md   every design decision (D1-D34) and why it was made
+DECISIONS.md   every design decision (D1-D35) and why it was made
 CLAUDE.md      full command reference
 Makefile, run_demo.sh   one-command setup and demo
 ```
@@ -392,11 +398,10 @@ person as D29. The switch to 90% was decided after the EVAL follow-up numbers ha
   are COUNTERPARTY_MISMATCH cases (the agent said FIELD_CORRUPTION and MATCH), which fits the agent's weak
   counterparty results. Since D34, Python's routing score compares the bank code itself, so such answers go to a
   person; the explanations and the judge still do not.
-- **"Seen row" check can be fooled.** Python rejects a cited row id that never appeared in a query result,
-  but any appearance counts: a query that selects the id as a literal (`SELECT 'B-1'`) marks the row as seen
-  without reading it. Rows from approved-skill evidence and the target row also count as seen. So it is not
-  claimed that every cited row was returned by the agent's own queries (`tests/test_safety_claims.py` marks
-  this as a known gap).
+- **Older runs cannot all be re-checked for citations.** The stricter D35 rule was replayed on the saved runs
+  (`python -m app.stage_d citations`, a follow-up; official numbers unchanged): no answer fails. But Stage D did
+  not save the agent's SQL, so the 127 no-skill EVAL answers that cite a bank row cannot be re-checked, and
+  with-skill answers pass only because skill evidence lists every bank row.
 - **Value-date blind spot.** Some VALUE_DATE_MISMATCH cases have the same date in the ledger and the bank row.
   No field check can see them, so an answer of MATCH agrees with the fields and passes the 90% cut-off. They are
   the only wrong answers it lets through, on TRAIN (4 of 59 kept) and on the EVAL follow-up (5 of 82, D34).
@@ -408,13 +413,12 @@ run (about $0.018).
 
 | # | Item | Why | Effort | Model spend |
 |---|---|---|---|---|
-| 1 | **Tighten the "seen row" check**: count a row as seen only when a query read it from a table, not when its id appears as a literal | Closes the known gap in the safety claims (Limitations) | 0.5 day | $0 |
-| 2 | **Bigger Verified budget, then recalibrate**: give bot-Verified items more than 2 queries, refit the D34 score on fresh TRAIN cases, evaluate once on a new EVAL sample | A MATCH should rest on a full check; gives a clean (not follow-up) measure of D34 routing | 2-3 days | about $10 |
-| 3 | **Repeat runs and run v3 on every type**, MATCH included (3 repeats of the EVAL sample) | Single-run R_w margins under about 0.08 are noise; D29 reran only 3 types | 1 day | about $15-20 |
-| 4 | **Bank code in explanations and in the judge**: have the investigator and the judge compare the description's bank code with the account, then re-measure judge-human agreement (0.50 today) | D32's blind spot: explanations and the judge still miss it, even though routing now checks it | 1 day | about $1 |
-| 5 | **Investigate the value-date blind spot**: find what marks these cases in the data, since the dates are identical | The only wrong answers the 90% cut-off lets through | 0.5-1 day | $0 |
-| 6 | **Skill approvals in the audit log**: write approve/reject into the append-only log, not only the version file | One audit trail for every human decision | 0.5 day | $0 |
-| 7 | **Real reviewer corrections feed Stage C** ([design](docs/skill_lifecycle.md#6-how-real-reviewer-corrections-would-feed-the-loop)) | Replaces the simulated reviewer | 2-3 days | about $0.40 per draft (v1: $0.13 writer + $0.28 investigator) |
+| 1 | **Bigger Verified budget, then recalibrate**: give bot-Verified items more than 2 queries, refit the D34 score on fresh TRAIN cases, evaluate once on a new EVAL sample | A MATCH should rest on a full check; gives a clean (not follow-up) measure of D34 routing | 2-3 days | about $10 |
+| 2 | **Repeat runs and run v3 on every type**, MATCH included (3 repeats of the EVAL sample) | Single-run R_w margins under about 0.08 are noise; D29 reran only 3 types | 1 day | about $15-20 |
+| 3 | **Bank code in explanations and in the judge**: have the investigator and the judge compare the description's bank code with the account, then re-measure judge-human agreement (0.50 today) | D32's blind spot: explanations and the judge still miss it, even though routing now checks it | 1 day | about $1 |
+| 4 | **Investigate the value-date blind spot**: find what marks these cases in the data, since the dates are identical | The only wrong answers the 90% cut-off lets through | 0.5-1 day | $0 |
+| 5 | **Save the agent's SQL in evaluation runs**, so every future run can be re-checked like the demo | D35 could not re-check 127 EVAL answers | 0.5 day | $0 |
+| 6 | **Real reviewer corrections feed Stage C** ([design](docs/skill_lifecycle.md#6-how-real-reviewer-corrections-would-feed-the-loop)) | Replaces the simulated reviewer | 2-3 days | about $0.40 per draft (v1: $0.13 writer + $0.28 investigator) |
 
 ## Where the Stage C corrections come from
 

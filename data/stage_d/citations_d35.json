@@ -1,0 +1,67 @@
+{
+  "decision": "D35",
+  "label": "follow-up check; official results (D28, b18c2b1) unchanged",
+  "model_calls": 0,
+  "sets": {
+    "demo: data/saved_run/agent_results.json": {
+      "answers": 13,
+      "pass": 13,
+      "fail": 0,
+      "unverifiable": 0,
+      "citing_rows_provided_by_python": 13,
+      "unverifiable_cited_rows": 0,
+      "failing": [],
+      "failing_under_old_rule": []
+    },
+    "demo: data/saved_run/agent_results.v2.json": {
+      "answers": 13,
+      "pass": 13,
+      "fail": 0,
+      "unverifiable": 0,
+      "citing_rows_provided_by_python": 13,
+      "unverifiable_cited_rows": 0,
+      "failing": [],
+      "failing_under_old_rule": []
+    },
+    "demo: data/saved_run/before_skill.json": {
+      "answers": 2,
+      "pass": 0,
+      "fail": 0,
+      "unverifiable": 2,
+      "citing_rows_provided_by_python": 2,
+      "unverifiable_cited_rows": 2,
+      "failing": [],
+      "failing_under_old_rule": []
+    },
+    "TRAIN calibration (D28)": {
+      "answers": 100,
+      "pass": 100,
+      "fail": 0,
+      "unverifiable": 0,
+      "citing_rows_provided_by_python": 99,
+      "unverifiable_cited_rows": 0,
+      "failing": [],
+      "failing_under_old_rule": []
+    },
+    "EVAL (D28, official runs)": {
+      "answers": 283,
+      "pass": 156,
+      "fail": 0,
+      "unverifiable": 127,
+      "citing_rows_provided_by_python": 273,
+      "unverifiable_cited_rows": 127,
+      "failing": [],
+      "failing_under_old_rule": []
+    },
+    "EVAL skill v3 rerun (D29)": {
+      "answers": 37,
+      "pass": 37,
+      "fail": 0,
+      "unverifiable": 0,
+      "citing_rows_provided_by_python": 36,
+      "unverifiable_cited_rows": 0,
+      "failing": [],
+      "failing_under_old_rule": []
+    }
+  }
+}

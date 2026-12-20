@@ -39,8 +39,11 @@ def source_hash(record):
 
 
 def import_results(conn, bot_path, agent_path):
-    """Add bot results and agent suggestions as audit events. Re-importing adds nothing new."""
-    added = 0
+    """Add bot results, agent suggestions and skill decisions (D35) as audit events.
+    Re-importing adds nothing new."""
+    from app.skills.audit import import_decisions
+
+    added = import_decisions(conn)
     for r in json.loads(Path(bot_path).read_text()):
         h = source_hash(r)
         if not db.has_source(conn, r["ledger_id"], "bot_result", h):
@@ -59,7 +62,8 @@ def import_results(conn, bot_path, agent_path):
                         "skill_conflicts": r.get("skill_conflicts", []),  # absent in older runs
                         "score_parts": r.get("score_parts"),  # D29 routing score parts; None before D29
                         "score_fields": r.get("score_fields"),  # D34 field comparison; None before D34
-                        "score_version": r.get("score_version")}
+                        "score_version": r.get("score_version"),
+                        "cited_rows": r.get("cited_rows")}  # D35 provenance; None before D35
             payload |= {"model": calls[0]["model"] if calls else None, "model_calls": len(calls),
                         "cost_usd": round(sum(c["cost_usd"] for c in calls), 6),
                         "latency_s": r["latency_s"], "source_hash": h}

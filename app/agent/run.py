@@ -50,7 +50,8 @@ def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, i
 
 def rescore(results, ledger_csv, bank_csv, threshold=config.ESCALATION_THRESHOLD):
     """Recompute Python's routing score (config.ROUTING) on saved answers. The model's answers are not
-    changed and no model is called; Python's routing (policy, skill conflicts, score threshold) is redone."""
+    changed and no model is called; Python's routing (policy, skill conflicts, score threshold) and the
+    D35 provenance of cited rows are redone."""
     from app.agent.policy import load_policy
     from app.agent.score import routing_score
     from app.agent.validate import reroute
@@ -70,8 +71,19 @@ def rescore(results, ledger_csv, bank_csv, threshold=config.ESCALATION_THRESHOLD
             if threshold is not None and a["escalation_reason"] is None and a["score"] < threshold:
                 a |= {"resolution": "escalate", "escalation_reason": "below_threshold"}
             out.append(r | {"answer": a, "score_parts": s["parts"], "score_fields": s["fields"],
-                            "score_version": config.ROUTING["version"]})
+                            "score_version": config.ROUTING["version"],
+                            "cited_rows": cited_rows(r, Path(tmp) / f"{target['id']}.sqlite", target)})
     return out
+
+
+def cited_rows(record, snapshot, target):
+    """D35 provenance of a saved answer's cited rows, by replaying its saved SQL (no model call)."""
+    from app.stage_d.citations import check
+
+    c = check(record, str(snapshot), target)
+    return {**{i: "retrieved by agent" for i in c.get("retrieved_by_agent", [])},
+            **{i: "provided by Python" for i in c["provided_by_python"] if i not in c.get("retrieved_by_agent", [])},
+            **{i: "not shown" for i in c.get("failing", [])}}
 
 
 def main():

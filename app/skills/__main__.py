@@ -14,6 +14,7 @@ person approves it, and approval requires all held-out tests to pass.
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -238,26 +239,49 @@ def show(name, version=None):
         print(f"\nWritten by hand: {s.get('author', '')}")
 
 
+def audit_log():
+    """The review app's append-only audit log (D35: skill decisions are written there too)."""
+    from app import db
+
+    return db.connect(os.environ.get("REVIEW_DB", "output/audit.db"))
+
+
 def approve(name, version, by):
-    path = SKILLS_DIR / name / f"v{version}.json"
+    """Activate a tested version; any older active version of the skill becomes superseded (D35)."""
+    from app.skills.audit import record
+
+    skills_dir = SKILLS_DIR
+    path = skills_dir / name / f"v{version}.json"
     s = json.loads(path.read_text())
     if not s["tests"]["passed"]:
         sys.exit(f"{name} v{version} did not pass all held-out tests; not activated.")
     if SKILL_SPECS.get(name, {}).get("agent_tests") and not s.get("agent_tests", {}).get("passed"):
         sys.exit(f"{name} v{version} has no passing held-out agent test (agent-test); not activated.")
-    s |= {"status": "active", "approved_by": by,
-          "approved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    s |= {"status": "active", "approved_by": by, "approved_at": now}
     path.write_text(json.dumps(s, indent=2) + "\n")
-    print(f"Activated {name} v{version} (approved by {by}).")
+    conn = audit_log()
+    record(conn, name, version, "approve", by, now)
+    for older in sorted(skills_dir.glob(f"{name}/v*.json")):
+        n, o = int(older.stem[1:]), json.loads(older.read_text())
+        if n < version and o.get("status") == "active":
+            o |= {"status": "superseded", "superseded_by": version, "superseded_at": now}
+            older.write_text(json.dumps(o, indent=2) + "\n")
+            record(conn, name, n, "supersede", by, now, f"superseded by v{version}")
+            print(f"{name} v{n} is now superseded.")
+    print(f"Activated {name} v{version} (approved by {by}); logged in the audit log.")
 
 
 def reject(name, version, by, reason):
     """Keep a version for the audit trail, marked rejected with the reason."""
+    from app.skills.audit import record
+
     path = SKILLS_DIR / name / f"v{version}.json"
     s = json.loads(path.read_text())
-    s |= {"status": "rejected", "rejected_by": by, "rejection_reason": reason,
-          "rejected_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    s |= {"status": "rejected", "rejected_by": by, "rejection_reason": reason, "rejected_at": now}
     path.write_text(json.dumps(s, indent=2) + "\n")
+    record(audit_log(), name, version, "reject", by, now, reason)
     print(f"Rejected {name} v{version}: {reason}")
 
 

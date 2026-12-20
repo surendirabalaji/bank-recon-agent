@@ -123,7 +123,8 @@ def validate(answer, snapshot_tables, seen_ids, target_id):
         if row_id not in known:
             errors.append(f"{row_id} is not in the snapshot")
         elif row_id not in seen:
-            errors.append(f"{row_id} never appeared in a query result")
+            errors.append(f"{row_id} was never returned as a table row by your queries (an id typed "
+                          "into the SQL does not count) and was not provided to you")
     for row_id in answer.matched_bank_ids:
         if row_id in known and row_id not in bank_ids:
             errors.append(f"matched id {row_id} is not a bank row")

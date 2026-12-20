@@ -215,9 +215,27 @@ Eight cases is a weak test, and two attempts disagreed on some cases (run-to-run
 "approved_at": "2026-12-20T16:48:58+00:00"
 ```
 
-**Which version is in force:** `load_active()` uses the newest version whose status is `active`, so v3 is
-used. v2's file still reads `active`: approving v3 did not change v2's status. Approvals and rejections are
-recorded in the version files (kept in git), not in the append-only audit database.
+**Which version is in force:** v3. Since D35, approving a version marks any older active version of the same
+skill `superseded`. v2 was marked retroactively (`v2.json`, verbatim):
+
+```json
+"status": "superseded",
+"superseded_by": 3,
+"superseded_at": "2026-12-20T16:48:58+00:00",
+"superseded_note": "recorded retroactively in D35; v3's approval (approved_at) is when it took effect"
+```
+
+**In the audit log** (D35): every approve, reject and supersede is also written to the append-only audit log as a
+`skill_decision` event (ledger id `skill:reference-convention`): at decision time by `python -m app.skills
+approve|reject`, and on every import, so a fresh log (`make demo` resets it) carries the history. The same
+decision is never logged twice. A fresh log shows, oldest first:
+
+| Version | Decision | By | Decided at (UTC) |
+|---|---|---|---|
+| v1 | reject | suren | 2026-12-20T07:33:42 |
+| v2 | approve | Suren | 2026-12-20T07:37:22 |
+| v3 | approve | Suren | 2026-12-20T16:48:58 |
+| v2 | supersede (by v3) | Suren | 2026-12-20T16:48:58 |
 
 ## 6. How real reviewer corrections would feed the loop
 
@@ -235,8 +253,8 @@ correction needs. **This is a design; it is not built:**
    answers corrected to COUNTERPARTY_MISMATCH), so the writer sees a rule and not a single case.
 4. **Draft and test** as now, but with held-out cases taken from *other* reviewed items, never the ones
    the draft learned from.
-5. **Approve.** A person approves or rejects each version, as now. Better: write that approval into the
-   append-only audit log, not only the version file.
+5. **Approve.** A person approves or rejects each version, as now; the decision goes into the version
+   file and the append-only audit log (D35).
 
 Risks to manage: reviewers can disagree or be wrong (look at agreement before learning from a pattern);
 too few corrections per pattern (v1 learned 7 signals from 6 examples and overreached); and a skill that

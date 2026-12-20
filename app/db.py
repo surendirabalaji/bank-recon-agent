@@ -1,7 +1,8 @@
 """SQLite audit log (DECISIONS.md D3, D18). Stdlib sqlite3, plain SQL.
 
-One append-only table. Every step is a new row: bot_result -> agent_suggestion -> human_decision.
-Triggers make UPDATE and DELETE fail, so history can't be rewritten.
+One append-only table. Every step is a new row: bot_result -> agent_suggestion -> human_decision,
+plus skill_decision (D35): a person approving or rejecting a skill version, or a version being
+superseded; its ledger_id is "skill:<name>". Triggers make UPDATE and DELETE fail.
 """
 
 import json
@@ -9,14 +10,14 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-KINDS = ("bot_result", "agent_suggestion", "human_decision")
+KINDS = ("bot_result", "agent_suggestion", "human_decision", "skill_decision")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS audit_log (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     ts        TEXT NOT NULL,
     ledger_id TEXT NOT NULL,
-    kind      TEXT NOT NULL CHECK (kind IN ('bot_result', 'agent_suggestion', 'human_decision')),
+    kind      TEXT NOT NULL CHECK (kind IN ('bot_result', 'agent_suggestion', 'human_decision', 'skill_decision')),
     actor     TEXT NOT NULL,
     payload   TEXT NOT NULL
 );
@@ -32,6 +33,11 @@ def connect(path):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    table = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'audit_log'").fetchone()[0]
+    if "skill_decision" not in table:  # an append-only log is never rewritten, so no migration
+        conn.close()
+        raise RuntimeError(f"{path} was created before D35 and cannot hold skill decisions. "
+                           "Start a new log: make demo resets it, or delete the file.")
     return conn
 
 

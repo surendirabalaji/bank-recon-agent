@@ -181,7 +181,11 @@
       },
       "pointed": []
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-854": "retrieved by agent",
+      "L-001": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-002",
@@ -368,7 +372,11 @@
       },
       "pointed": []
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-204": "retrieved by agent",
+      "L-002": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-003",
@@ -689,7 +697,12 @@
         "FX_CONVERSION_ERROR"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-127": "retrieved by agent",
+      "B-792": "retrieved by agent",
+      "L-003": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-004",
@@ -879,7 +892,11 @@
         "DUPLICATE"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-858": "retrieved by agent",
+      "L-004": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-005",
@@ -1159,7 +1176,11 @@
         "FX_FEE"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-658": "retrieved by agent",
+      "L-005": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-006",
@@ -1345,7 +1366,11 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-189": "retrieved by agent",
+      "L-006": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-007",
@@ -1572,7 +1597,11 @@
         "MISSING_MESSAGE"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-716": "retrieved by agent",
+      "L-007": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-008",
@@ -1756,7 +1785,11 @@
       },
       "pointed": []
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-532": "retrieved by agent",
+      "L-008": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-009",
@@ -1986,7 +2019,11 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-132": "retrieved by agent",
+      "L-009": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-010",
@@ -2248,7 +2285,12 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-130": "retrieved by agent",
+      "B-195": "retrieved by agent",
+      "L-010": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-011",
@@ -2474,7 +2516,12 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-323": "retrieved by agent",
+      "L-011": "retrieved by agent",
+      "L-012": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-012",
@@ -2734,7 +2781,12 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-323": "retrieved by agent",
+      "L-011": "retrieved by agent",
+      "L-012": "retrieved by agent"
+    }
   },
   {
     "ledger_id": "L-013",
@@ -2977,6 +3029,10 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d34"
+    "score_version": "d34",
+    "cited_rows": {
+      "B-338": "retrieved by agent",
+      "L-013": "retrieved by agent"
+    }
   }
 ]

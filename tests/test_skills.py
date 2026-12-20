@@ -103,6 +103,7 @@ def test_static_check_reads_each_literal_separately():
 
 def test_approve_refuses_a_version_that_failed_tests(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path)
+    monkeypatch.setenv("REVIEW_DB", str(tmp_path / "audit.db"))
     (tmp_path / "s").mkdir()
     (tmp_path / "s" / "v1.json").write_text(json.dumps({"tests": {"passed": False}, "status": "draft"}))
     with pytest.raises(SystemExit):
@@ -123,6 +124,7 @@ def test_a_no_type_signal_must_not_read_as_a_match():
 
 def test_approve_needs_a_passing_agent_test_when_the_skill_has_one(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path)
+    monkeypatch.setenv("REVIEW_DB", str(tmp_path / "audit.db"))
     (tmp_path / "reference-convention").mkdir()
     path = tmp_path / "reference-convention" / "v9.json"
     path.write_text(json.dumps({"name": "reference-convention", "tests": {"passed": True}, "status": "draft",
@@ -134,3 +136,37 @@ def test_approve_needs_a_passing_agent_test_when_the_skill_has_one(tmp_path, mon
                                 "agent_tests": {"passed": True}}))
     cli.approve("reference-convention", 9, "Ana")
     assert json.loads(path.read_text())["status"] == "active"
+
+
+def test_approving_a_new_version_supersedes_the_old_one_and_logs_both(tmp_path, monkeypatch):
+    # D35: approving v2 marks the active v1 superseded; both decisions go into the append-only audit log.
+    from app import db
+
+    monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path)
+    monkeypatch.setenv("REVIEW_DB", str(tmp_path / "audit.db"))
+    (tmp_path / "s").mkdir()
+    for v, status in ((1, "active"), (2, "draft")):
+        (tmp_path / "s" / f"v{v}.json").write_text(json.dumps({"name": "s", "version": v, "status": status,
+                                                                "tests": {"passed": True}}))
+    cli.approve("s", 2, "Ana")
+    v1 = json.loads((tmp_path / "s" / "v1.json").read_text())
+    assert (v1["status"], v1["superseded_by"]) == ("superseded", 2)
+    events = [(e["ledger_id"], e["kind"], e["actor"], e["payload"]["version"], e["payload"]["decision"])
+              for e in db.events(db.connect(tmp_path / "audit.db"))]
+    assert events == [("skill:s", "skill_decision", "Ana", 2, "approve"),
+                      ("skill:s", "skill_decision", "Ana", 1, "supersede")]
+    cli.reject("s", 2, "Ana", "changed my mind")
+    assert db.latest(db.connect(tmp_path / "audit.db"), "skill:s", "skill_decision")["payload"]["decision"] == "reject"
+
+
+def test_importing_skill_history_into_a_fresh_log_is_idempotent(tmp_path):
+    # The real version files: v1 rejected, v2 approved then superseded by v3, v3 approved.
+    from app import db
+    from app.skills.audit import import_decisions
+
+    conn = db.connect(tmp_path / "audit.db")
+    assert import_decisions(conn) == 4 and import_decisions(conn) == 0
+    log = [(e["payload"]["version"], e["payload"]["decision"], e["actor"]) for e in db.events(conn)]
+    assert log == [(1, "reject", "suren"), (2, "approve", "Suren"), (3, "approve", "Suren"), (2, "supersede", "Suren")]
+    with __import__("pytest").raises(Exception):
+        conn.execute("DELETE FROM audit_log")  # still append-only

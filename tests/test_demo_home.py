@@ -118,3 +118,4 @@ def test_each_step_says_what_you_will_see_and_the_demo_is_called_hand_picked(cli
     # the walkthroughs read the saved run before anything is replayed, and say how to open the item
     assert "Walkthrough: L-006" in agent and "Walkthrough: L-010" in agent
     assert "Replay the run above to open it on the review screen" in agent
+    assert "B-189: retrieved by agent" in agent and "B-195: retrieved by agent" in agent  # D35 provenance

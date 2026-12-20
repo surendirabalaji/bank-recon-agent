@@ -9,6 +9,7 @@
   python -m app.stage_d report              tables + data/stage_d/summary.json
   python -m app.stage_d routing             D34: fit the field-feature routing score on the saved TRAIN
                                             runs, report TRAIN + saved EVAL runs (no model calls)
+  python -m app.stage_d citations           D35: re-check saved runs' citations (strict table-row rule)
 
 The investigator only sees each case's ledger.csv / bank.csv / bot.json (written by
 app.skills.cases.write_case). Expected answers stay in this process and in output/stage_d/*.jsonl.
@@ -256,6 +257,30 @@ def routing_cmd(args):
     print(f"\nWrote {SAVE / 'routing_d34.json'} and {config.ROUTING_PATH}")
 
 
+def citations_cmd(args):
+    """D35 follow-up: re-check saved runs' citations with the strict table-row rule. No model calls."""
+    from app.stage_d.citations import check_demo, check_stage_d, summarize
+
+    sets = {f"demo: {p}": check_demo(p) for p in ("data/saved_run/agent_results.json",
+                                                    "data/saved_run/agent_results.v2.json",
+                                                    "data/saved_run/before_skill.json")}
+    sets |= {"TRAIN calibration (D28)": check_stage_d(read_jsonl(OUT / "calibration.jsonl")),
+             "EVAL (D28, official runs)": check_stage_d(read_jsonl(OUT / "eval.jsonl")),
+             "EVAL skill v3 rerun (D29)": check_stage_d(read_jsonl(OUT / "rerun_skills_v3.jsonl"))}
+    out = {"decision": "D35", "label": "follow-up check; official results (D28, b18c2b1) unchanged",
+           "model_calls": 0, "sets": {name: summarize(rows) for name, rows in sets.items()}}
+    SAVE.mkdir(parents=True, exist_ok=True)
+    (SAVE / "citations_d35.json").write_text(json.dumps(out, indent=2) + "\n")
+    for name, s in out["sets"].items():
+        print(f"{name:45} {s['answers']:4} answers: pass {s['pass']}, fail {s['fail']}, "
+              f"unverifiable {s['unverifiable']} ({s['unverifiable_cited_rows']} rows); "
+              f"cite Python-provided rows {s['citing_rows_provided_by_python']}; "
+              f"old rule failing {len(s['failing_under_old_rule'])}")
+        for f in s["failing"]:
+            print(f"    FAIL {f['id']}: {f['failing']}")
+    print(f"Wrote {SAVE / 'citations_d35.json'}")
+
+
 def load_skill(name, version):
     return json.loads(Path(f"skills/{name}/v{version}.json").read_text())
 
@@ -345,7 +370,7 @@ def report_cmd(args):
 def main():
     parser = argparse.ArgumentParser(description="Stage D")
     parser.add_argument("step", choices=["calibrate", "eval", "bot", "judge", "report", "calibrate-score",
-                                         "rerun", "routing"])
+                                         "rerun", "routing", "citations"])
     parser.add_argument("--types", nargs="+", default=["COUNTERPARTY_MISMATCH", "FIELD_CORRUPTION", "DUPLICATE"])
     parser.add_argument("--skill-version", type=int, default=3)
     parser.add_argument("--cap", type=float, default=6.0, help="hard USD limit for all Stage D steps")
@@ -354,7 +379,7 @@ def main():
     load_dotenv()
     {"calibrate": calibrate_cmd, "eval": eval_cmd, "bot": bot_cmd, "judge": judge_cmd,
      "report": report_cmd, "calibrate-score": calibrate_score_cmd, "rerun": rerun_cmd,
-     "routing": routing_cmd}[args.step](args)
+     "routing": routing_cmd, "citations": citations_cmd}[args.step](args)
 
 
 if __name__ == "__main__":

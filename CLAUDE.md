@@ -78,6 +78,7 @@ python -m app.skills approve|reject reference-convention N --by NAME [--reason .
 python -m app.stage_d calibrate|eval|bot|judge|report|calibrate-score|rerun|routing [--cap 6]   # Stage D (D28): TRAIN calibration,
                           # EVAL with/without skills, rules-only bot, blinded judge; results in data/stage_d/
                           # routing (D34): fit the field-feature routing score on saved TRAIN runs, no model calls
+                          # citations (D35): re-check saved runs' cited rows with the strict table-row rule
 python -m app.agent.run --rescore data/saved_run/agent_results.json   # redo Python routing only (D34)
 ROUTING_SCORE=d29 ...     # fallback to the old D29 routing score (default d34, app/agent/routing_score.json)
 python -m app.review import  # bot results + agent suggestions -> output/audit.db (safe to rerun)

@@ -864,3 +864,68 @@ At 0.8689 the 5 Verified short checks (score 0.8737) are now handled automatical
 (D31). The D29-scored file is kept as `data/saved_run/agent_results.d29.json`. The panel says so.
 
 **Spend for D34:** $0 (no model calls).
+
+## D35: Cited rows must be retrieved as table rows or provided by Python; skill decisions in the audit log (2026-12-20)
+
+**Why:** the presentation pass found that "seen" meant "the row id appeared anywhere in a query result". A
+query such as `SELECT 'B-1'` made B-1 citable without reading it, so the claim "every cited row was returned
+by one of its queries" could not be made. The user asked to fix it, with no model calls.
+
+**The rule now** (`app/agent/sandbox.py`, `app/agent/investigate.py`):
+- A row is **retrieved by the agent** only if a query returned it as a table row: its id was read from the
+  `id` column of ledger, bank or ledger_history. Each query also runs on a **shadow copy** of the snapshot,
+  held in memory, whose id values carry a secret random tag (`<id>\x1f<secret>`). Only ids read from an id
+  column come back tagged; an id typed as a literal, sent as a parameter, or built from pieces comes back
+  plain. A custom collation makes `=`, `IN`, `ORDER BY` and `GROUP BY` on id ignore the tag, so normal
+  filters still work. `LIKE`, `substr()` or an explicit `COLLATE` on id do not; such a query retrieves fewer
+  rows, so the rule errs on the strict side. The model never sees the shadow or the secret.
+- The **target row** and rows in **approved-skill evidence** are **provided by Python**. They may be cited, but are
+  recorded as such. Every result now carries `cited_rows`: row -> "retrieved by agent" | "provided by Python".
+  The review item page shows this as a "source" column; the demo walkthroughs list it.
+- A cited row that is neither is rejected with "was never returned as a table row by your queries (an id
+  typed into the SQL does not count) and was not provided to you".
+- Caveat: skill SQL returns one row per bank row, so with a skill active every bank row in the snapshot is
+  "provided by Python" (by id and signal only). Such a row can be cited without the agent querying its fields;
+  the label makes that visible.
+
+**Tests** (`tests/test_safety_claims.py`): the former expected failure now passes. A literal id, a
+parameter, an id built by concatenation, and a real read combined with a literal id (`UNION SELECT 'B-1'`)
+all leave the row unretrieved and the answer rejected. Filtering by `IN`, joining, CTE + `GROUP BY` still
+retrieve real rows. A row from skill evidence is accepted and labelled "provided by Python".
+
+**Re-validation of saved runs** (`python -m app.stage_d citations`, `data/stage_d/citations_d35.json`). This is a
+**follow-up check**: official results stay D28, commit b18c2b1, unchanged.
+
+| Saved runs | Answers | Pass | Fail | Cannot re-check |
+|---|---|---|---|---|
+| Demo, current recording (`agent_results.json`) | 13 | 13 | 0 | 0 |
+| Demo, v2 recording | 13 | 13 | 0 | 0 |
+| Demo, before skill (`before_skill.json`, no SQL saved) | 2 | 0 | 0 | 2 |
+| TRAIN calibration (D28, skill v2) | 100 | 100 | 0 | 0 |
+| EVAL, official runs (D28, both configs) | 283 | 156 | 0 | 127 |
+| EVAL skill v3 rerun (D29) | 37 | 37 | 0 | 0 |
+
+- **No saved answer fails the stricter rule.** None would have failed the old rule either.
+- **Demo:** the saved SQL was replayed on rebuilt snapshots. Every cited row, the target rows included, was
+  retrieved by the agent's own queries. The demo recording now carries `cited_rows` (`--rescore`, answers unchanged).
+- **Stage D did not save the agent's SQL**, so its queries cannot be replayed. Runs with a skill pass only because
+  the skill evidence lists every bank row (each cited row is "provided by Python"); this says nothing about what
+  the agent queried. **127 of the 142 no-skill EVAL answers** cite a bank row that needed the agent's own retrieval
+  and **cannot be re-checked**; the other 15 cite only the target row. Future evaluation runs should save the SQL
+  (README roadmap).
+
+**Skill decisions:**
+- `approve` now marks any older active version of the skill `superseded` (`superseded_by`, `superseded_at`).
+  **v2 was marked superseded retroactively**, with v3's approval time and a note saying so.
+- Every approve, reject and supersede is written to the **append-only audit log** as a `skill_decision` event
+  (ledger id `skill:<name>`, actor = the person): at decision time by `python -m app.skills approve|reject`, and on
+  every import from the version files, so a fresh log (`make demo` resets it) carries the history. The same
+  decision has the same `source_hash` and is never logged twice. The version files stay the durable record.
+- The audit table's kind check now allows `skill_decision`. An append-only log is never rewritten, so a log
+  created before D35 is refused with a message to start a new one (`make demo` does).
+
+**README and demo:** the third safety claim is back, worded as tested: every cited row was returned as a table
+row by one of the agent's queries or provided by Python, and the record says which. The roadmap items "tighten the
+seen-row check" and "skill approvals in the audit log" are done; "save the agent's SQL in evaluation runs" is added.
+
+**Spend for D35:** $0 (no model calls).

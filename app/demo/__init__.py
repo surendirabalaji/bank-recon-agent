@@ -151,7 +151,8 @@ def walkthroughs():
                     "bank": [bank[b] for b in a["matched_bank_ids"] if b in bank], "answer": a,
                     "queries": r["scratchpad"], "checks": r["amount_checks"], "budget": r["budget"],
                     "fields": r.get("score_fields") or {}, "truth": truth(keys[i]),
-                    "right": classified_right(a, keys[i]), "threshold": config.ESCALATION_THRESHOLD})
+                    "right": classified_right(a, keys[i]), "threshold": config.ESCALATION_THRESHOLD,
+                    "cited": r.get("cited_rows")})
     return out
 
 

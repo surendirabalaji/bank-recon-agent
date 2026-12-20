@@ -150,7 +150,7 @@ def test_retry_can_fix_the_answer(tmp_path):
 def test_citing_rows_never_returned_by_a_query_is_rejected(tmp_path):
     result, _ = run(tmp_path, [final(FEE_ANSWER), final(FEE_ANSWER)])  # no query at all
     assert result["answer"]["resolution"] == "escalate"
-    assert any("never appeared" in e for e in result["validation_notes"][0]["errors"])
+    assert any("never returned as a table row" in e for e in result["validation_notes"][0]["errors"])
 
 
 def test_verified_budget_is_two_and_rejected_queries_count(tmp_path):

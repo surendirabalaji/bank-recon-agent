@@ -12,7 +12,7 @@ from app.agent import config
 from app.agent.prompts import INSTRUCTIONS, case_message
 from app.agent.skills import conflicts, evidence_text, run_skill
 from app.agent.provider import estimate_cost
-from app.agent.sandbox import run_query
+from app.agent.sandbox import ShadowSnapshot, run_query
 from app.agent.policy import load_policy
 from app.agent.score import routing_score
 from app.agent.schema import MODEL_FIELDS, QUERY_TOOL, Answer, answer_format
@@ -20,8 +20,17 @@ from app.agent.validate import route, validate
 
 
 def row_ids_in(result, known_ids):
-    """Snapshot row ids that appear anywhere in a query result."""
+    """Snapshot row ids that appear anywhere in a query result (as a table row or as a literal)."""
     return sorted({v for row in result.get("rows", []) for v in row if v in known_ids})
+
+
+def provenance(answer, retrieved_ids, provided_ids, checks=()):
+    """Each cited row -> "retrieved by agent" (a query returned it as a table row) or
+    "provided by Python" (the target row, or a row in approved-skill evidence) (D35)."""
+    cited = set(answer["evidence_row_ids"]) | set(answer["matched_bank_ids"])
+    cited |= {op["row_id"] for c in checks for op in c["operands"]}
+    return {r: "retrieved by agent" if r in retrieved_ids else
+            "provided by Python" if r in provided_ids else "not shown" for r in sorted(cited)}
 
 
 def escalation(missing):
@@ -45,14 +54,18 @@ class Investigation:
         self.budget = budget
         self.limits = limits  # {"max_rows": ..., "seconds": ...}
         self.known_ids = {r["id"] for rows in tables.values() for r in rows}
-        self.seen_ids = set()
+        # D35: a row is citable if a query returned it as a table row (retrieved by the agent) or if
+        # Python showed it (the target row, approved-skill evidence). Kept apart for the audit.
+        self.retrieved_ids = set()
+        self.provided_ids = {target["id"]}
+        self.shadow = ShadowSnapshot(snapshot_path)
         self.queries_used = 0
         self.scratchpad = []
         self.calls = []
         # Python runs applicable approved skills itself (D26): evidence, not part of the query budget.
         self.skills = [f"{s['name']} v{s['version']}" for s in skills]  # recorded for the audit
         self.skill_evidence = [run_skill(s, target, snapshot_path) for s in skills]
-        self.seen_ids |= {r["bank_id"] for ev in self.skill_evidence for r in ev["rows"]} & self.known_ids
+        self.provided_ids |= {r["bank_id"] for ev in self.skill_evidence for r in ev["rows"]} & self.known_ids
         texts = [evidence_text(ev) for ev in self.skill_evidence]
         self.items = [{"role": "user", "content": case_message(target, rpa_status, budget, texts)}]
 
@@ -78,8 +91,10 @@ class Investigation:
             self.queries_used += 1
             result = run_query(self.snapshot_path, args["sql"], args["params"],
                                self.limits["max_rows"], self.limits["seconds"])
-        ids = row_ids_in(result, self.known_ids)
-        self.seen_ids.update(ids)
+        ids = [] if "error" in result else sorted(
+            set(row_ids_in(result, self.known_ids)) &
+            set(self.shadow.table_row_ids(args["sql"], args["params"], self.limits["max_rows"], self.limits["seconds"])))
+        self.retrieved_ids.update(ids)
         left = self.budget - self.queries_used
         outcome = result["error"] if "error" in result else (
             f"{result['row_count']} rows" + (" (truncated)" if result["truncated"] else ""))
@@ -97,7 +112,8 @@ class Investigation:
             answer = Answer.model_validate_json(reply.text or "")
         except ValidationError as e:
             return None, [f"schema: {err['loc']}: {err['msg']}" for err in e.errors()]
-        checks, reason, errors = validate(answer, self.tables, self.seen_ids, self.target["id"])
+        checks, reason, errors = validate(answer, self.tables, self.retrieved_ids | self.provided_ids,
+                                          self.target["id"])
         if errors:
             return None, errors
         public = {k: v for k, v in answer.model_dump().items() if k in MODEL_FIELDS} | {"reason": reason}
@@ -140,7 +156,9 @@ class Investigation:
         result = result | {"answer": answer, "score_parts": scored["parts"], "score_fields": scored["fields"],
                            "score_version": config.ROUTING["version"]}
 
-        return {**result, "validation_notes": notes, "queries_used": self.queries_used,
+        self.shadow.close()
+        cited = provenance(result["answer"], self.retrieved_ids, self.provided_ids, result["amount_checks"])
+        return {**result, "validation_notes": notes, "queries_used": self.queries_used, "cited_rows": cited,
                 "budget": self.budget, "skills": self.skills, "skill_evidence": self.skill_evidence,
                 "scratchpad": self.scratchpad,
                 "calls": self.calls}

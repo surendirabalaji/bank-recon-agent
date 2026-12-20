@@ -83,11 +83,13 @@
 {% else %}<p class="muted">None.</p>{% endif %}
 
 <h2>Cited rows (from the agent's snapshot)
+  {% if s.cited_rows %}<small class="muted">source: "retrieved by agent" = one of its queries returned the row from a table;
+  "provided by Python" = the target row or approved-skill evidence (D35)</small>{% endif %}
   <small><a href="{{ url_for('records', ledger_id=state.ledger_id) }}">all records</a></small></h2>
 {% for table in ['ledger', 'bank'] %}{% if rows[table] %}
 <div class="table-wrap"><table>
-  <tr>{% for k in rows[table][0] %}<th>{{ k }}</th>{% endfor %}</tr>
-  {% for r in rows[table] %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
+  <tr>{% if s.cited_rows %}<th>source</th>{% endif %}{% for k in rows[table][0] %}<th>{{ k }}</th>{% endfor %}</tr>
+  {% for r in rows[table] %}<tr>{% if s.cited_rows %}<td class="cited-source">{{ s.cited_rows.get(r.id, '-') }}</td>{% endif %}{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
 </table></div>
 {% endif %}{% endfor %}
 
