@@ -1,0 +1,48 @@
+# Bank Recon Agent: "RPA bot to AI agent"
+
+Interview take-home. Based on
+[robocorp/example-quarter-close-challenge](https://github.com/robocorp/example-quarter-close-challenge),
+where a rule-based Robot Framework bot logs in to a bank website, searches each company
+transaction by exact amount, and marks it **Verified** or **Unverified**.
+
+This version adds an AI agent that investigates each **Unverified** item and suggests a fix
+with a reason and a confidence score. A human approves or rejects every suggestion.
+
+Flow: `bot (exact match) -> Unverified items -> agent (suggestion) -> human review -> final status`
+
+## Layout
+
+```
+app/
+  bank/       mock bank website (Flask)
+  review/     human review screen (Flask)
+  agent/      investigator agent (LangGraph)
+  db.py       SQLite storage (stdlib sqlite3)
+robot/        Robot Framework bot (.robot files)
+data/         seed data; data/raw/ is git-ignored
+tests/        pytest tests
+output/       bot logs/screenshots (git-ignored)
+```
+
+## How to run
+
+```bash
+/opt/homebrew/bin/python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+rfbrowser init            # one-time, needs Node.js
+cp .env.example .env      # then fill in values
+
+pytest                    # run tests
+```
+
+Commands for the bank site, bot, agent, and review screen will be added as they are built.
+
+## Rules
+
+- Never hardcode secrets. Read them from `.env` / environment variables.
+- Keep code small and readable. It must be explainable line by line.
+- Do arithmetic in Python, never in the LLM.
+- Agent output is only a suggestion; nothing is final without a human.
+
+See `DECISIONS.md` for why each tool was chosen.

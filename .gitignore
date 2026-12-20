@@ -1,0 +1,10 @@
+.env
+output/
+data/raw/
+__pycache__/
+*.db
+.venv/
+.pytest_cache/
+log.html
+report.html
+output.xml
