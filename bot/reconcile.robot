@@ -90,6 +90,8 @@ Match transactions
         Open the account page    ${transaction}
         ${status}=    Search transaction and return status    ${transaction}
         Set To Dictionary    ${transaction}    status=${status}
+        # One line per transaction for the live log on the demo home page (not a counted action).
+        Log To Console    ${transaction}[id] ${transaction}[account] ${transaction}[amount] -> ${status}
     END
     RETURN    ${transactions}
 

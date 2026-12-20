@@ -1,0 +1,54 @@
+{
+  "L-004": {
+    "answer": {
+      "verdict": "MATCH",
+      "exception_type": null,
+      "matched_bank_ids": [
+        "B-858"
+      ],
+      "confidence": 0.9,
+      "reason": "B-858 agrees with L-004 on beneficiary, value date, reference, account, and currency. The bank-minus-ledger difference is 0.00 USD. No other bank row in the snapshot contains the reference, but reuse in the ledger or ledger history was not verified.",
+      "evidence_row_ids": [
+        "L-004",
+        "B-858"
+      ],
+      "missing_evidence": [
+        {
+          "item": "A completed duplicate-reference check across the ledger and ledger history.",
+          "blocking": false
+        }
+      ],
+      "resolution": "auto-adjust",
+      "proposed_resolution": "auto-adjust",
+      "escalation_reason": null
+    },
+    "skills": [],
+    "source": "output/runs/d22-run1.json (no skill)"
+  },
+  "L-008": {
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "FIELD_CORRUPTION",
+      "matched_bank_ids": [
+        "B-532"
+      ],
+      "confidence": 0.96,
+      "reason": "B-532 agrees with L-008 on beneficiary (HELIOS ENERGY LLC), value date (2025-09-02), account, and currency. The amount difference is 0.00 USD. The reference suffix matches, but the bank shows CP-PAY-000721 while the ledger shows OUR-PAY-000721. No duplicate or competing entry with that suffix was found in the snapshot.",
+      "evidence_row_ids": [
+        "L-008",
+        "B-532"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Original payment instruction or bank reference mapping to confirm whether the prefix change is expected.",
+          "blocking": false
+        }
+      ],
+      "resolution": "flag-review",
+      "proposed_resolution": "flag-review",
+      "escalation_reason": null
+    },
+    "skills": [],
+    "source": "output/runs/d22-run1.json (no skill)"
+  }
+}

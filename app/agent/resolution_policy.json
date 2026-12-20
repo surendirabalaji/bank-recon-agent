@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "learned_on": "2026-12-19",
+  "split": "train",
+  "min_n": 30,
+  "min_purity": 0.99,
+  "table": {
+    "AMOUNT_MISMATCH": {
+      "resolution": "escalate",
+      "n": 291,
+      "purity": 1.0,
+      "counts": {
+        "escalate": 291
+      },
+      "source": "ReconEval train"
+    },
+    "BENEFICIARY_MISMATCH": {
+      "resolution": "reject",
+      "n": 153,
+      "purity": 1.0,
+      "counts": {
+        "reject": 153
+      },
+      "source": "ReconEval train"
+    },
+    "COUNTERPARTY_MISMATCH": {
+      "resolution": "reject",
+      "n": 154,
+      "purity": 1.0,
+      "counts": {
+        "reject": 154
+      },
+      "source": "ReconEval train"
+    },
+    "DUPLICATE": {
+      "resolution": "auto-adjust",
+      "n": 98,
+      "purity": 1.0,
+      "counts": {
+        "auto-adjust": 98
+      },
+      "source": "ReconEval train"
+    },
+    "FIELD_CORRUPTION": {
+      "resolution": "flag-review",
+      "n": 106,
+      "purity": 1.0,
+      "counts": {
+        "flag-review": 106
+      },
+      "source": "ReconEval train"
+    },
+    "FX_CONVERSION_ERROR": {
+      "resolution": "rebook",
+      "n": 145,
+      "purity": 1.0,
+      "counts": {
+        "rebook": 145
+      },
+      "source": "ReconEval train"
+    },
+    "MATCH": {
+      "resolution": "auto-adjust",
+      "n": 1744,
+      "purity": 1.0,
+      "counts": {
+        "auto-adjust": 1744
+      },
+      "source": "ReconEval train"
+    },
+    "MISSING_MESSAGE": {
+      "resolution": "flag-review",
+      "n": 180,
+      "purity": 1.0,
+      "counts": {
+        "flag-review": 180
+      },
+      "source": "ReconEval train"
+    },
+    "PARTIAL_MATCH": {
+      "resolution": "flag-review",
+      "n": 134,
+      "purity": 1.0,
+      "counts": {
+        "flag-review": 134
+      },
+      "source": "ReconEval train"
+    },
+    "VALUE_DATE_MISMATCH": {
+      "resolution": "auto-adjust",
+      "n": 193,
+      "purity": 1.0,
+      "counts": {
+        "auto-adjust": 193
+      },
+      "source": "ReconEval train"
+    },
+    "FEE_DEDUCTION": {
+      "resolution": "auto-adjust",
+      "n": 0,
+      "purity": null,
+      "counts": {},
+      "source": "D9"
+    },
+    "SPLIT_PAYMENT": {
+      "resolution": "flag-review",
+      "n": 0,
+      "purity": null,
+      "counts": {},
+      "source": "D9"
+    },
+    "COMBINED_PAYMENT": {
+      "resolution": "flag-review",
+      "n": 0,
+      "purity": null,
+      "counts": {},
+      "source": "D9"
+    },
+    "FX_FEE": {
+      "resolution": "flag-review",
+      "n": 0,
+      "purity": null,
+      "counts": {},
+      "source": "D9"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+==============================================================================
+Reconcile :: Quarter-close bot: a port of tasks.robot from robocorp/example...
+==============================================================================
+Complete the Quarter Close challenge                                  transaction1 CHASUS33XXX 87049.34 -> Verified
+transaction2 DEUTDEFFXXX 5013.16 -> Verified
+transaction3 BKTRIBSPXXX 104187.99 -> Unverified
+transaction4 HLBKRSEOSEX 993129.88 -> Verified
+transaction5 BKTRIBSPXXX 974577.67 -> Unverified
+transaction6 CHASUS33XXX 18766.17 -> Verified
+transaction7 HLBKRSEOSEX 144638.53 -> Unverified
+transaction8 BANK-ACCT-1234 519741.39 -> Verified
+transaction9 CHASUS33XXX 5000.00 -> Unverified
+transaction10 CHASUS33XXX 10000.00 -> Unverified
+transaction11 CHASUS33XXX 300.00 -> Unverified
+transaction12 CHASUS33XXX 700.00 -> Unverified
+transaction13 DEUTDEFFXXX -2184.60 -> Unverified
+Total actions: 111, runtime: 3.12 s
+| PASS |
+------------------------------------------------------------------------------
+Reconcile :: Quarter-close bot: a port of tasks.robot from robocor... | PASS |
+1 task, 1 passed, 0 failed
+==============================================================================

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block body %}
+<h1>Audit log</h1>
+<p class="muted">Append-only: bot result -> agent suggestion -> human decision. {{ events|length }} events.</p>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>When (UTC)</th><th>Ledger</th><th>Kind</th><th>Actor</th><th>Summary</th></tr>
+  {% for e in events %}{% set p = e.payload %}
+  <tr><td>{{ e.id }}</td><td class="num">{{ e.ts }}</td>
+      <td><a href="{{ url_for('audit', ledger_id=e.ledger_id) }}">{{ e.ledger_id }}</a></td>
+      <td>{{ e.kind }}</td><td>{{ e.actor }}</td>
+      <td>{% if e.kind == 'bot_result' %}{{ p.status }}
+          {% elif e.kind == 'agent_suggestion' %}{{ p.answer.verdict }} {{ p.answer.exception_type or '' }}, {{ p.answer.resolution }} ({{ '%.2f'|format(p.answer.confidence) }})
+          {% else %}{{ p.decision }} -> {{ p.final.verdict }} {{ p.final.exception_type or '' }}, {{ p.final.resolution }}{% if p.note %}: {{ p.note }}{% endif %}{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

@@ -10,7 +10,7 @@ from robocorp/example-quarter-close-challenge to our local mock site (`app/bank`
 python -m app.bank                                   # terminal 1: the mock site (port 5001)
 robot --outputdir output bot/reconcile.robot         # terminal 2: headless
 HEADLESS=false robot --outputdir output bot/reconcile.robot   # watch it in a browser window
-BASE_URL=http://127.0.0.1:5002 robot --outputdir output bot/reconcile.robot   # another server
+BASE_URL=http://127.0.0.1:5003 robot --outputdir output bot/reconcile.robot   # another server (5002 is the review screen)
 ```
 
 Needs `BANK_USER` and `BANK_PASSWORD` in `.env`. Outputs in `output/`:

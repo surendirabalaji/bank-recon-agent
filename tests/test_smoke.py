@@ -5,7 +5,8 @@ import shutil
 
 def test_core_libraries_import():
     import flask  # noqa: F401
-    import langgraph  # noqa: F401
+    import openai  # noqa: F401
+    import pydantic  # noqa: F401
     import robot  # noqa: F401
     import Browser  # noqa: F401  (robotframework-browser)
 

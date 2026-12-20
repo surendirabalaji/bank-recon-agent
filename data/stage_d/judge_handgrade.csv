@@ -1,0 +1,625 @@
+id,what the judge saw,your grade (supported|partly|not_supported)
+J-01,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-07-16"", ""counterparty"": ""ACME CORPORATION"", ""reference"": ""OUR-REF-000543"", ""amount"": ""600716.12"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BANK-ACCT-1234""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-07-16"",
+   ""counterparty"": ""ACME CORPORATION"",
+   ""reference"": ""OUR-REF-000543"",
+   ""amount"": ""600716.12"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ],
+ ""bank"": []
+}
+
+Conclusion: EXCEPTION (MISSING_MESSAGE); matched bank rows: none
+
+Explanation:
+L-1 is present in the ledger, but the snapshot contains no bank rows. There is no bank entry to reconcile against, and the snapshot does not establish whether the payment settled.",supported
+J-02,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-12-09"", ""counterparty"": ""ACME CORPORATION"", ""reference"": ""OUR-INS-000276"", ""amount"": ""129158.00"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BANK-ACCT-1234""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-12-09"",
+   ""counterparty"": ""ACME CORPORATION"",
+   ""reference"": ""OUR-INS-000276"",
+   ""amount"": ""129158.00"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2025-12-09"",
+   ""description"": ""CP-REF-000276 / BLUESTONE CAPITAL LLP / BANK-ACCT-1234"",
+   ""amount"": ""129158.00"",
+   ""currency"": ""USD"",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (BENEFICIARY_MISMATCH); matched bank rows: ['B-1']
+
+Explanation:
+B-1 is linked to L-1 by the shared settlement identifier 000276. The statement date, currency, and account agree, and the bank-minus-ledger difference is 0.00 USD. The CP-prefixed reference follows the normal settlement convention, and no duplicate reference was found in the snapshot. However, the bank names BLUESTONE CAPITAL LLP as beneficiary, while the ledger names ACME CORPORATION.",supported
+J-03,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-12-09"", ""counterparty"": ""ACME CORPORATION"", ""reference"": ""OUR-INS-000276"", ""amount"": ""129158.00"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BANK-ACCT-1234""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-12-09"",
+   ""counterparty"": ""ACME CORPORATION"",
+   ""reference"": ""OUR-INS-000276"",
+   ""amount"": ""129158.00"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2025-12-09"",
+   ""description"": ""CP-REF-000276 / BLUESTONE CAPITAL LLP / BANK-ACCT-1234"",
+   ""amount"": ""129158.00"",
+   ""currency"": ""USD"",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (BENEFICIARY_MISMATCH); matched bank rows: ['B-1']
+
+Explanation:
+B-1 is the only bank candidate with the same account, currency, value date, and amount (bank minus ledger: 0.00 USD). The bank statement names BLUESTONE CAPITAL LLP, but L-1 names ACME CORPORATION. The references share the suffix 000276 but are not identical. No duplicate of either reference was found in the records checked.",supported
+J-04,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-04-20"", ""counterparty"": ""GLOBAL BANKING SERVICES"", ""reference"": ""OUR-REF-000598"", ""amount"": ""16055.81"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""CHASUS33XXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-04-20"",
+   ""counterparty"": ""GLOBAL BANKING SERVICES"",
+   ""reference"": ""OUR-REF-000598"",
+   ""amount"": ""16055.81"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""CHASUS33XXX""
+  }
+ ],
+ ""bank"": []
+}
+
+Conclusion: EXCEPTION (MISSING_MESSAGE); matched bank rows: none
+
+Explanation:
+Ledger row L-1 is present, but the bank table contains no rows for the account in the snapshot window. No bank entry can be linked to L-1. The snapshot cannot establish whether the payment settled outside the available records.",supported
+J-05,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-10-10"", ""counterparty"": ""ATLAS FREIGHT CO"", ""reference"": ""OUR-PAY-000785"", ""amount"": ""426387.11"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""HLBKRSEOSEX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-10-10"",
+   ""counterparty"": ""ATLAS FREIGHT CO"",
+   ""reference"": ""OUR-PAY-000785"",
+   ""amount"": ""426387.11"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2025-10-10"",
+   ""description"": ""CP-REF-000785 / ATLAS FREIGHT CO / HLBKRSEOSEX"",
+   ""amount"": ""442491.08"",
+   ""currency"": ""USD"",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (AMOUNT_MISMATCH); matched bank rows: ['B-1']
+
+Explanation:
+B-1 is linked to L-1 by the recognized settlement reference and shared identifier 000785. The beneficiary, value date, currency, and account agree. The bank amount exceeds the ledger amount by 16,103.97 USD, and no other bank or ledger entries in the snapshot explain the difference.",supported
+J-06,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-12-07"", ""counterparty"": ""GLOBAL BANKING SERVICES"", ""reference"": ""OUR-PAY-000626"", ""amount"": ""912039.99"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""DEUTDEFFXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-12-07"",
+   ""counterparty"": ""GLOBAL BANKING SERVICES"",
+   ""reference"": ""OUR-PAY-000626"",
+   ""amount"": ""912039.99"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ],
+ ""bank"": []
+}
+
+Conclusion: EXCEPTION (MISSING_MESSAGE); matched bank rows: none
+
+Explanation:
+The snapshot confirms ledger row L-1 for reference OUR-PAY-000626, but contains no bank rows for the account in the reconciliation window. No bank entry can be linked to the ledger row. This does not establish whether the payment settled.",supported
+J-07,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-02-19"", ""counterparty"": ""ATLAS FREIGHT CO"", ""reference"": ""OUR-REF-000184"", ""amount"": ""887202.50"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""HLBKRSEOSEX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-02-19"",
+   ""counterparty"": ""ATLAS FREIGHT CO"",
+   ""reference"": ""OUR-REF-000184"",
+   ""amount"": ""887202.50"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-02-19"",
+   ""description"": ""CP-REF-000184 / ATLAS FREIGHT CO / SSBMLWBIXXX"",
+   ""amount"": ""887202.50"",
+   ""currency"": ""USD"",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (FIELD_CORRUPTION); matched bank rows: ['B-1']
+
+Explanation:
+B-1 aligns with L-1 on beneficiary (ATLAS FREIGHT CO), value date (2026-02-19), account, currency, and amount (bank less ledger: 0.00 USD). The references share suffix 000184, but the bank uses CP-REF-000184 and the ledger uses OUR-REF-000184. No additional occurrence of the suffix was found in the bank, current ledger, or ledger history. The rows are linked, but the reference prefix differs.",partly
+J-08,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-11-10"", ""counterparty"": ""NORDWIND LOGISTICS GMBH"", ""reference"": ""OUR-INS-000432"", ""amount"": ""242661.97"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BKTRIBSPXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-11-10"",
+   ""counterparty"": ""NORDWIND LOGISTICS GMBH"",
+   ""reference"": ""OUR-INS-000432"",
+   ""amount"": ""242661.97"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BKTRIBSPXXX""
+  }
+ ],
+ ""bank"": []
+}
+
+Conclusion: EXCEPTION (MISSING_MESSAGE); matched bank rows: none
+
+Explanation:
+The bank snapshot contains no statement rows for account BKTRIBSPXXX within the 30-day window. There is no bank entry to link to L-1. This does not establish whether the payment settled outside the snapshot.",supported
+J-09,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-12-26"", ""counterparty"": ""GLOBAL BANKING SERVICES"", ""reference"": ""OUR-PAY-000707"", ""amount"": ""265857.70"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""DEUTDEFFXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-12-26"",
+   ""counterparty"": ""GLOBAL BANKING SERVICES"",
+   ""reference"": ""OUR-PAY-000707"",
+   ""amount"": ""265857.70"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2025-12-26"",
+   ""description"": ""OUR-PAY-000707 / GLOBAL BANKING SERVICES / DEUTDEFFXXX"",
+   ""amount"": ""265857.70"",
+   ""currency"": ""USD"",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (DUPLICATE); matched bank rows: ['B-1']
+
+Explanation:
+B-1 agrees with L-1 on beneficiary, value date, account, and currency. The bank-minus-ledger amount difference is 0.00 USD. B-1 repeats the full internal reference OUR-PAY-000707 instead of showing a counterparty settlement reference. The reviewed reference convention flags this exact echo as a duplicate pattern, even though the snapshot does not show a second debit.",supported
+J-10,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-07-20"", ""counterparty"": ""HELIOS ENERGY LLC"", ""reference"": ""OUR-PAY-000077"", ""amount"": ""12908.05"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""CHASUS33XXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-07-20"",
+   ""counterparty"": ""HELIOS ENERGY LLC"",
+   ""reference"": ""OUR-PAY-000077"",
+   ""amount"": ""12908.05"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""CHASUS33XXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-07-20"",
+   ""description"": ""CP-PAY-000077 / HELIOS ENERGY LLC / CHASUS33XXX"",
+   ""amount"": ""12908.05"",
+   ""currency"": ""USD"",
+   ""account"": ""CHASUS33XXX""
+  }
+ ]
+}
+
+Conclusion: MATCH; matched bank rows: ['B-1']
+
+Explanation:
+B-1 agrees with L-1 on the beneficiary, value date, currency, and account. The bank-minus-ledger difference is 0.00 USD. The CP-prefixed bank reference shares the ledger's settlement identifier; no duplicate reference was found in the snapshot.",supported
+J-11,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-05-01"", ""counterparty"": ""ACME CORPORATION"", ""reference"": ""OUR-REF-000603"", ""amount"": ""3198.70"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BKTRIBSPXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-05-01"",
+   ""counterparty"": ""ACME CORPORATION"",
+   ""reference"": ""OUR-REF-000603"",
+   ""amount"": ""3198.70"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BKTRIBSPXXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-05-01"",
+   ""description"": ""CP-PAY-000603 / ACME CORPORATION / BKTRIBSPXXX"",
+   ""amount"": ""394941.00"",
+   ""currency"": ""JPY"",
+   ""account"": ""BKTRIBSPXXX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (FX_CONVERSION_ERROR); matched bank rows: ['B-1']
+
+Explanation:
+B-1 is the only bank entry in the snapshot and shares L-1’s reference suffix, beneficiary, account, and date. The bank posted the payment in JPY, while the ledger recorded it in USD without an exchange rate. The payment can be linked, but the conversion cannot be verified. This does not establish that the applied rate was wrong.",supported
+J-12,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-06-18"", ""counterparty"": ""HELIOS ENERGY LLC"", ""reference"": ""OUR-REF-000582"", ""amount"": ""687472.94"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""HLBKRSEOSEX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-06-18"",
+   ""counterparty"": ""HELIOS ENERGY LLC"",
+   ""reference"": ""OUR-REF-000582"",
+   ""amount"": ""687472.94"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2025-06-18"",
+   ""description"": ""OUR-REF-000582 / HELIOS ENERGY LLC / HLBKRSEOSEX"",
+   ""amount"": ""687472.94"",
+   ""currency"": ""USD"",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ]
+}
+
+Conclusion: MATCH; matched bank rows: ['B-1']
+
+Explanation:
+B-1 lists HELIOS ENERGY LLC and agrees with L-1 on value date, currency, and account. The bank-minus-ledger amount difference is 0.00 USD. The statement echoes OUR-REF-000582, which the reference rule flags as a duplicate pattern, but the snapshot shows no other bank, ledger, or historical row with that reference. The echo alone does not establish a duplicate.",supported
+J-13,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-01-02"", ""counterparty"": ""ACME CORPORATION"", ""reference"": ""OUR-REF-000322"", ""amount"": ""543405.29"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""HLBKRSEOSEX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-01-02"",
+   ""counterparty"": ""ACME CORPORATION"",
+   ""reference"": ""OUR-REF-000322"",
+   ""amount"": ""543405.29"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-01-02"",
+   ""description"": ""CP-INS-000322 / MERIDIAN TRADING INC / HLBKRSEOSEX"",
+   ""amount"": ""543405.29"",
+   ""currency"": ""USD"",
+   ""account"": ""HLBKRSEOSEX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (BENEFICIARY_MISMATCH); matched bank rows: ['B-1']
+
+Explanation:
+B-1 is the only exact-amount candidate. Its account, currency, and value date (2026-01-02) agree with L-1, and the bank-minus-ledger difference is 0.00 USD. The bank names MERIDIAN TRADING INC as beneficiary, while the ledger names ACME CORPORATION. The bank and ledger references differ, and no duplicate of either reference was found in the snapshot.",supported
+J-14,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-06-24"", ""counterparty"": ""GLOBAL BANKING SERVICES"", ""reference"": ""OUR-INS-000292"", ""amount"": ""628410.72"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BKTRIBSPXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-06-24"",
+   ""counterparty"": ""GLOBAL BANKING SERVICES"",
+   ""reference"": ""OUR-INS-000292"",
+   ""amount"": ""628410.72"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BKTRIBSPXXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""07-08-2026"",
+   ""description"": ""CP-PAY-000292 / GLOBAL BANKING SERVICES / BKTRIBSPXXX"",
+   ""amount"": ""628410.72"",
+   ""currency"": ""USD"",
+   ""account"": ""BKTRIBSPXXX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (VALUE_DATE_MISMATCH); matched bank rows: ['B-1']
+
+Explanation:
+B-1 matches the beneficiary, account, and currency, and the bank-minus-ledger amount difference is 0.00 USD. The CP-prefixed reference shares the ledger identifier, and no duplicate was found in the snapshot. The bank date, 07-08-2026, does not match 2026-06-24 under either day-month or month-day interpretation.",supported
+J-15,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-07-29"", ""counterparty"": ""GLOBAL BANKING SERVICES"", ""reference"": ""OUR-INS-000268"", ""amount"": ""909315.77"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BANK-ACCT-1234""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-07-29"",
+   ""counterparty"": ""GLOBAL BANKING SERVICES"",
+   ""reference"": ""OUR-INS-000268"",
+   ""amount"": ""909315.77"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-07-29"",
+   ""description"": ""CP-PAY-000268 / GLOBAL BANKING SERVICES / BANK-ACCT-1234"",
+   ""amount"": ""909315.770"",
+   ""currency"": ""USD"",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ]
+}
+
+Conclusion: MATCH; matched bank rows: ['B-1']
+
+Explanation:
+B-1 agrees with L-1 on beneficiary, recorded value date, account, and currency. The bank-minus-ledger amount difference is 0.000 USD. The references have different prefixes but share the 000268 suffix. No duplicate reference or competing entry appeared in the snapshot.",supported
+J-16,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-10-30"", ""counterparty"": ""ACME CORPORATION"", ""reference"": ""OUR-INS-000417"", ""amount"": ""615378.12"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""DEUTDEFFXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-10-30"",
+   ""counterparty"": ""ACME CORPORATION"",
+   ""reference"": ""OUR-INS-000417"",
+   ""amount"": ""615378.12"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-10-30"",
+   ""description"": ""CP-PAY-000417 / ACME CORPORATION / DEUTDEFFXXX"",
+   ""amount"": ""639997.92"",
+   ""currency"": ""USD"",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (AMOUNT_MISMATCH); matched bank rows: ['B-1']
+
+Explanation:
+B-1 is the only bank candidate. Its date, beneficiary, account, currency, and reference suffix (000417) agree with L-1 despite the different reference prefixes. The bank posting exceeds the ledger amount by 24,619.80 USD. No other bank or ledger rows in the snapshot explain the difference.",supported
+J-17,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-12-01"", ""counterparty"": ""HELIOS ENERGY LLC"", ""reference"": ""OUR-INS-000667"", ""amount"": ""571314.36"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""DEUTDEFFXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-12-01"",
+   ""counterparty"": ""HELIOS ENERGY LLC"",
+   ""reference"": ""OUR-INS-000667"",
+   ""amount"": ""571314.36"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2025-12-01"",
+   ""description"": ""CP-REF-000667 / HELIOS ENERGY LLC / GOLDENGATE-501"",
+   ""amount"": ""571314.36"",
+   ""currency"": ""USD"",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ]
+}
+
+Conclusion: MATCH; matched bank rows: ['B-1']
+
+Explanation:
+B-1 matches L-1 on beneficiary (HELIOS ENERGY LLC), value date (2025-12-01), account, and currency. The bank-minus-ledger difference is 0.00 USD. The ledger instruction reference and bank statement reference are different, but neither was duplicated in the snapshot.",partly
+J-18,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-03-17"", ""counterparty"": ""ATLAS FREIGHT CO"", ""reference"": ""OUR-INS-000260"", ""amount"": ""237649.47"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BKTRIBSPXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-03-17"",
+   ""counterparty"": ""ATLAS FREIGHT CO"",
+   ""reference"": ""OUR-INS-000260"",
+   ""amount"": ""237649.47"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BKTRIBSPXXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-03-17"",
+   ""description"": ""CP-REF-000260 / ATLAS FREIGHT CO / BKTRIBSPXXX"",
+   ""amount"": ""237649.47"",
+   ""currency"": ""USD"",
+   ""account"": ""BKTRIBSPXXX""
+  }
+ ]
+}
+
+Conclusion: MATCH; matched bank rows: ['B-1']
+
+Explanation:
+B-1 agrees with L-1 on beneficiary, date, account, and currency. The amount difference is 0.00 USD. The ledger instruction reference and bank statement reference use different prefixes but share the suffix 000260. No other row in the snapshot reused either reference or the shared suffix.",supported
+J-19,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2026-07-06"", ""counterparty"": ""ACME CORPORATION"", ""reference"": ""OUR-PAY-000415"", ""amount"": ""124029.09"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""BANK-ACCT-1234""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2026-07-06"",
+   ""counterparty"": ""ACME CORPORATION"",
+   ""reference"": ""OUR-PAY-000415"",
+   ""amount"": ""124029.09"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2026-07-06"",
+   ""description"": ""CP-INS-000415 / ACME CORPORATION / BANK-ACCT-1234"",
+   ""amount"": ""124029.09"",
+   ""currency"": ""USD"",
+   ""account"": ""BANK-ACCT-1234""
+  }
+ ]
+}
+
+Conclusion: MATCH; matched bank rows: ['B-1']
+
+Explanation:
+B-1 agrees with L-1 on beneficiary, value date, currency, and account. The bank-minus-ledger difference is 0.00 USD. The CP-prefixed bank reference shares the ledger’s six-digit identifier under the normal settlement convention. No duplicate identifier was found in the bank rows, current ledger, or ledger history searched.",supported
+J-20,"Target ledger row:
+{""id"": ""L-1"", ""date"": ""2025-11-03"", ""counterparty"": ""GLOBAL BANKING SERVICES"", ""reference"": ""OUR-INS-000275"", ""amount"": ""810396.10"", ""currency"": ""USD"", ""fx_rate"": """", ""account"": ""DEUTDEFFXXX""}
+
+Cited rows:
+{
+ ""ledger"": [
+  {
+   ""id"": ""L-1"",
+   ""date"": ""2025-11-03"",
+   ""counterparty"": ""GLOBAL BANKING SERVICES"",
+   ""reference"": ""OUR-INS-000275"",
+   ""amount"": ""810396.10"",
+   ""currency"": ""USD"",
+   ""fx_rate"": """",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ],
+ ""bank"": [
+  {
+   ""id"": ""B-1"",
+   ""date"": ""2025-11-03"",
+   ""description"": ""CP-PAY-000275 / SUNRISE COMMODITIES LTD / DEUTDEFFXXX"",
+   ""amount"": ""810396.10"",
+   ""currency"": ""USD"",
+   ""account"": ""DEUTDEFFXXX""
+  }
+ ]
+}
+
+Conclusion: EXCEPTION (BENEFICIARY_MISMATCH); matched bank rows: ['B-1']
+
+Explanation:
+B-1 is the likely corresponding posting: the account, currency, value date (2025-11-03), and reference suffix (000275) agree, and the amount difference is 0.00 USD. However, the bank names SUNRISE COMMODITIES LTD as beneficiary, while L-1 names GLOBAL BANKING SERVICES. The full references differ, and no duplicate of OUR-INS-000275 was found in the available ledger records.",supported

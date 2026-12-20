@@ -1,0 +1,855 @@
+{
+  "decision": "D28",
+  "official": "D28, commit b18c2b1",
+  "model": "gpt-6.2-sol",
+  "threshold": 1.0,
+  "calibration": {
+    "cases": 100,
+    "split": "train",
+    "config": "skills",
+    "model": "gpt-6.2-sol",
+    "pool": 94,
+    "pool_accuracy": 0.6914893617021277,
+    "escalated_for_other_reasons": 6,
+    "targets": {
+      "0.95": {
+        "threshold": 1.0,
+        "kept": 2,
+        "accuracy": 1.0,
+        "coverage": 0.02
+      },
+      "0.9": {
+        "threshold": 1.0,
+        "kept": 2,
+        "accuracy": 1.0,
+        "coverage": 0.02
+      }
+    }
+  },
+  "sample": {
+    "split": "eval",
+    "cases_paired": 141,
+    "per_type": {
+      "MATCH": 15,
+      "AMOUNT_MISMATCH": 14,
+      "BENEFICIARY_MISMATCH": 14,
+      "FX_CONVERSION_ERROR": 14,
+      "COUNTERPARTY_MISMATCH": 14,
+      "VALUE_DATE_MISMATCH": 14,
+      "MISSING_MESSAGE": 14,
+      "PARTIAL_MATCH": 14,
+      "DUPLICATE": 14,
+      "FIELD_CORRUPTION": 14
+    },
+    "runs_recorded": 283,
+    "weighted_to": "EVAL type mix (800)"
+  },
+  "configs": {
+    "skills": {
+      "verdict_accuracy": {
+        "value": 0.8504404761904765,
+        "ci": [
+          0.7706011904761911,
+          0.9026785714285721
+        ]
+      },
+      "type_accuracy": {
+        "value": 0.8049047619047623,
+        "ci": [
+          0.7257857142857143,
+          0.8551785714285717
+        ]
+      },
+      "resolution_accuracy_proposed": {
+        "value": 0.8506190476190478,
+        "ci": [
+          0.7746249999999997,
+          0.8950000000000002
+        ]
+      },
+      "resolution_accuracy_final": {
+        "value": 0.0912500000000001,
+        "ci": [
+          0.09125000000000016,
+          0.09125000000000016
+        ]
+      },
+      "r_w": {
+        "value": 0.7402154495750551,
+        "ci": [
+          0.7075190819033189,
+          0.76923076923077
+        ]
+      },
+      "flag_precision": {
+        "value": 0.9119430767383211,
+        "ci": [
+          0.7702850877192987,
+          1.0
+        ]
+      },
+      "flag_recall": {
+        "value": 0.7592800899887511,
+        "ci": [
+          0.707724034495688,
+          0.8113985751781029
+        ]
+      },
+      "escalation_rate": {
+        "value": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ]
+      },
+      "uncertain_escalation_rate": {
+        "value": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ]
+      },
+      "accuracy_not_escalated": {
+        "value": null,
+        "ci": null
+      },
+      "cost_usd_per_case": {
+        "value": 0.012188911285714305,
+        "ci": [
+          0.011903542851190507,
+          0.012566980845238112
+        ]
+      },
+      "latency_s_per_case": {
+        "value": 9.503640345238102,
+        "ci": [
+          8.647122267857153,
+          10.729777589285728
+        ]
+      },
+      "flag_f1": {
+        "value": 0.8286388498629164,
+        "ci": [
+          0.7545075221069557,
+          0.8861975360200461
+        ]
+      }
+    },
+    "no_skills": {
+      "verdict_accuracy": {
+        "value": 0.7069345238095246,
+        "ci": [
+          0.5696785714285733,
+          0.822488095238095
+        ]
+      },
+      "type_accuracy": {
+        "value": 0.6540773809523818,
+        "ci": [
+          0.5144107142857157,
+          0.7681130952380948
+        ]
+      },
+      "resolution_accuracy_proposed": {
+        "value": 0.7181845238095245,
+        "ci": [
+          0.5803035714285731,
+          0.8337380952380943
+        ]
+      },
+      "resolution_accuracy_final": {
+        "value": 0.0912500000000001,
+        "ci": [
+          0.09125000000000016,
+          0.09125000000000016
+        ]
+      },
+      "r_w": {
+        "value": 0.7785145888594163,
+        "ci": [
+          0.7325826882477134,
+          0.8218751691658104
+        ]
+      },
+      "flag_precision": {
+        "value": 0.6720523285067364,
+        "ci": [
+          0.5340499894090243,
+          0.8408724076661203
+        ]
+      },
+      "flag_recall": {
+        "value": 0.7512185976752901,
+        "ci": [
+          0.7004124484439443,
+          0.8003374578177729
+        ]
+      },
+      "escalation_rate": {
+        "value": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ]
+      },
+      "uncertain_escalation_rate": {
+        "value": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ]
+      },
+      "accuracy_not_escalated": {
+        "value": null,
+        "ci": null
+      },
+      "cost_usd_per_case": {
+        "value": 0.01527532845238097,
+        "ci": [
+          0.014916194392857164,
+          0.01569639407142859
+        ]
+      },
+      "latency_s_per_case": {
+        "value": 10.892805029761913,
+        "ci": [
+          10.058491095238095,
+          12.07819025595241
+        ]
+      },
+      "flag_f1": {
+        "value": 0.7094337395615091,
+        "ci": [
+          0.6222458592919009,
+          0.8053415979216993
+        ]
+      }
+    }
+  },
+  "paired_difference_skills_minus_no_skills": {
+    "verdict_accuracy": {
+      "value": 0.14350595238095187,
+      "ci": [
+        0.03482738095238136,
+        0.27870833333333256
+      ]
+    },
+    "type_accuracy": {
+      "value": 0.15082738095238057,
+      "ci": [
+        0.04384523809523733,
+        0.2838869047619027
+      ]
+    },
+    "r_w": {
+      "value": -0.03829913928436113,
+      "ci": [
+        -0.06934444865479372,
+        -0.007253829913928311
+      ]
+    },
+    "accuracy_not_escalated": {
+      "value": null,
+      "ci": null
+    },
+    "uncertain_escalation_rate": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "cost_usd_per_case": {
+      "value": -0.003086417166666666,
+      "ci": [
+        -0.0033821401607143017,
+        -0.0027920594702381014
+      ]
+    }
+  },
+  "threshold_off_description_only": {
+    "skills": {
+      "resolution_accuracy_final": {
+        "value": 0.8395476190476193,
+        "ci": [
+          0.7612321428571427,
+          0.8866071428571431
+        ]
+      },
+      "escalation_rate": {
+        "value": 0.14714880952380965,
+        "ci": [
+          0.10285714285714302,
+          0.22466071428571466
+        ]
+      },
+      "uncertain_escalation_rate": {
+        "value": 0.020982142857142876,
+        "ci": [
+          0.008303571428571445,
+          0.03589285714285721
+        ]
+      },
+      "accuracy_not_escalated": {
+        "value": 0.8221553427572584,
+        "ci": [
+          0.739341578755911,
+          0.8722637600216196
+        ]
+      }
+    },
+    "no_skills": {
+      "resolution_accuracy_final": {
+        "value": 0.7031845238095247,
+        "ci": [
+          0.5663750000000017,
+          0.8187380952380944
+        ]
+      },
+      "escalation_rate": {
+        "value": 0.1444702380952382,
+        "ci": [
+          0.09875000000000018,
+          0.2185000000000004
+        ]
+      },
+      "uncertain_escalation_rate": {
+        "value": 0.018303571428571447,
+        "ci": [
+          0.007053571428571441,
+          0.03285714285714292
+        ]
+      },
+      "accuracy_not_escalated": {
+        "value": 0.6509928755494931,
+        "ci": [
+          0.5108132584676702,
+          0.7666817673884809
+        ]
+      }
+    }
+  },
+  "bot": {
+    "cases": 800,
+    "verdict_accuracy": {
+      "value": 0.66,
+      "ci": [
+        0.64375,
+        0.675
+      ]
+    },
+    "type_accuracy": {
+      "value": 0.4725,
+      "ci": [
+        0.45625,
+        0.4875
+      ]
+    },
+    "resolution_accuracy_proposed": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "resolution_accuracy_final": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "r_w": {
+      "value": 0.3978779840848811,
+      "ci": [
+        0.3978779840848807,
+        0.3978779840848807
+      ]
+    },
+    "flag_precision": {
+      "value": 0.7853403141361257,
+      "ci": [
+        0.7352941176470589,
+        0.8379888268156425
+      ]
+    },
+    "flag_recall": {
+      "value": 0.3937007874015748,
+      "ci": [
+        0.3937007874015748,
+        0.3937007874015748
+      ]
+    },
+    "escalation_rate": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "uncertain_escalation_rate": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "accuracy_not_escalated": {
+      "value": 0.4725,
+      "ci": [
+        0.45625,
+        0.4875
+      ]
+    },
+    "cost_usd_per_case": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "latency_s_per_case": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "flag_f1": {
+      "value": 0.5244755244755245,
+      "ci": [
+        0.5128205128205129,
+        0.5357142857142857
+      ]
+    }
+  },
+  "always_exception_r_w": 0.667298219022357,
+  "per_type": {
+    "MATCH": {
+      "n": 15,
+      "eval_n": 419,
+      "r_w_weight": null,
+      "skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 15
+      },
+      "no_skills": {
+        "type_ok": 10,
+        "verdict_ok": 10,
+        "escalated_uncertain": 15
+      },
+      "bot": {
+        "n": 419,
+        "verdict_ok": 378
+      }
+    },
+    "AMOUNT_MISMATCH": {
+      "n": 14,
+      "eval_n": 73,
+      "r_w_weight": 1.0,
+      "skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 73,
+        "verdict_ok": 73
+      }
+    },
+    "BENEFICIARY_MISMATCH": {
+      "n": 14,
+      "eval_n": 42,
+      "r_w_weight": 0.9,
+      "skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 42,
+        "verdict_ok": 0
+      }
+    },
+    "COUNTERPARTY_MISMATCH": {
+      "n": 14,
+      "eval_n": 37,
+      "r_w_weight": 0.9,
+      "skills": {
+        "type_ok": 0,
+        "verdict_ok": 0,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 0,
+        "verdict_ok": 5,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 37,
+        "verdict_ok": 0
+      }
+    },
+    "DUPLICATE": {
+      "n": 14,
+      "eval_n": 31,
+      "r_w_weight": 0.2,
+      "skills": {
+        "type_ok": 10,
+        "verdict_ok": 10,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 0,
+        "verdict_ok": 0,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 31,
+        "verdict_ok": 0
+      }
+    },
+    "FIELD_CORRUPTION": {
+      "n": 14,
+      "eval_n": 37,
+      "r_w_weight": 0.2,
+      "skills": {
+        "type_ok": 2,
+        "verdict_ok": 8,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 7,
+        "verdict_ok": 10,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 37,
+        "verdict_ok": 0
+      }
+    },
+    "FX_CONVERSION_ERROR": {
+      "n": 14,
+      "eval_n": 32,
+      "r_w_weight": 1.0,
+      "skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 32,
+        "verdict_ok": 32
+      }
+    },
+    "MISSING_MESSAGE": {
+      "n": 14,
+      "eval_n": 45,
+      "r_w_weight": 0.6,
+      "skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 14,
+        "verdict_ok": 14,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 45,
+        "verdict_ok": 45
+      }
+    },
+    "PARTIAL_MATCH": {
+      "n": 14,
+      "eval_n": 32,
+      "r_w_weight": 0.5,
+      "skills": {
+        "type_ok": 0,
+        "verdict_ok": 9,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 0,
+        "verdict_ok": 6,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 32,
+        "verdict_ok": 0
+      }
+    },
+    "VALUE_DATE_MISMATCH": {
+      "n": 14,
+      "eval_n": 52,
+      "r_w_weight": 0.6,
+      "skills": {
+        "type_ok": 9,
+        "verdict_ok": 9,
+        "escalated_uncertain": 14
+      },
+      "no_skills": {
+        "type_ok": 9,
+        "verdict_ok": 11,
+        "escalated_uncertain": 14
+      },
+      "bot": {
+        "n": 52,
+        "verdict_ok": 0
+      }
+    }
+  },
+  "judge": {
+    "n": 20,
+    "model": "gpt-5.6-terra",
+    "grades": {
+      "skills": {
+        "supported": 5,
+        "partly": 4,
+        "not_supported": 1
+      },
+      "no_skills": {
+        "partly": 5,
+        "supported": 5
+      }
+    },
+    "human_graded": 20,
+    "agreement": 0.5,
+    "confusion": {
+      "human partly / judge partly": 1,
+      "human partly / judge supported": 1,
+      "human supported / judge not_supported": 1,
+      "human supported / judge partly": 8,
+      "human supported / judge supported": 9
+    },
+    "cost_usd": 0.0629
+  },
+  "spent_usd": 5.4906,
+  "d29": {
+    "label": "follow-up check after seeing EVAL (official results: D28, commit b18c2b1)",
+    "threshold": 0.8438,
+    "calibration": {
+      "cases": 100,
+      "split": "train",
+      "source": "saved calibration runs (D28), skill v2",
+      "score": "app/agent/score.py",
+      "model_calls": 0,
+      "weightings": {
+        "stratified sample": {
+          "0.95": {
+            "threshold": 0.8438,
+            "kept": 26,
+            "kept_weight": 26.0,
+            "accuracy": 0.9615384615384616,
+            "coverage": 0.26
+          },
+          "0.9": {
+            "threshold": 0.8438,
+            "kept": 26,
+            "kept_weight": 26.0,
+            "accuracy": 0.9615384615384616,
+            "coverage": 0.26
+          }
+        },
+        "TRAIN type mix": {
+          "0.95": {
+            "threshold": 0.9375,
+            "kept": 1,
+            "kept_weight": 14.5,
+            "accuracy": 1.0,
+            "coverage": 0.004534083802376485
+          },
+          "0.9": {
+            "threshold": 0.9375,
+            "kept": 1,
+            "kept_weight": 14.5,
+            "accuracy": 1.0,
+            "coverage": 0.004534083802376485
+          }
+        }
+      },
+      "chosen_threshold_on_train_mix": {
+        "threshold": 0.8438,
+        "accuracy": 0.7534633870511733,
+        "coverage": 0.22120075046904314
+      }
+    },
+    "eval_routed_by_score": {
+      "skills": {
+        "resolution_accuracy_final": {
+          "value": 0.14625000000000013,
+          "ci": [
+            0.12794642857142877,
+            0.16285714285714317
+          ]
+        },
+        "escalation_rate": {
+          "value": 0.9450000000000001,
+          "ci": [
+            0.9283928571428569,
+            0.9633035714285716
+          ]
+        },
+        "uncertain_escalation_rate": {
+          "value": 0.818833333333334,
+          "ci": [
+            0.7438214285714293,
+            0.8674999999999999
+          ]
+        },
+        "accuracy_not_escalated": {
+          "value": 0.8072677092916282,
+          "ci": [
+            0.5709165386584741,
+            1.0
+          ]
+        }
+      },
+      "no_skills": {
+        "resolution_accuracy_final": {
+          "value": 0.17321428571428582,
+          "ci": [
+            0.16178571428571453,
+            0.18178571428571472
+          ]
+        },
+        "escalation_rate": {
+          "value": 0.9180357142857145,
+          "ci": [
+            0.9094642857142856,
+            0.9294642857142862
+          ]
+        },
+        "uncertain_escalation_rate": {
+          "value": 0.7918690476190482,
+          "ci": [
+            0.7191785714285719,
+            0.8353571428571431
+          ]
+        },
+        "accuracy_not_escalated": {
+          "value": 0.8322370302579648,
+          "ci": [
+            0.6192392574321691,
+            1.0
+          ]
+        }
+      }
+    },
+    "rerun": {
+      "cases": 37,
+      "paired_with_d28": 37,
+      "types": [
+        "COUNTERPARTY_MISMATCH",
+        "DUPLICATE",
+        "FIELD_CORRUPTION"
+      ],
+      "by_type": {
+        "COUNTERPARTY_MISMATCH": {
+          "n": 13,
+          "v2": {
+            "type_right": 0,
+            "flagged": 0,
+            "called_match": 13
+          },
+          "none": {
+            "type_right": 0,
+            "flagged": 5,
+            "called_match": 8
+          },
+          "v3": {
+            "type_right": 5,
+            "flagged": 9,
+            "called_match": 4
+          }
+        },
+        "DUPLICATE": {
+          "n": 12,
+          "v2": {
+            "type_right": 8,
+            "flagged": 8,
+            "called_match": 4
+          },
+          "none": {
+            "type_right": 0,
+            "flagged": 0,
+            "called_match": 12
+          },
+          "v3": {
+            "type_right": 5,
+            "flagged": 5,
+            "called_match": 7
+          }
+        },
+        "FIELD_CORRUPTION": {
+          "n": 12,
+          "v2": {
+            "type_right": 2,
+            "flagged": 7,
+            "called_match": 5
+          },
+          "none": {
+            "type_right": 7,
+            "flagged": 9,
+            "called_match": 3
+          },
+          "v3": {
+            "type_right": 5,
+            "flagged": 7,
+            "called_match": 5
+          }
+        }
+      },
+      "cost_usd": 0.466,
+      "escalated_below_threshold": 29,
+      "skill_conflicts": 7
+    },
+    "spliced_v3_indication": {
+      "verdict_accuracy": {
+        "value": 0.871869047619048,
+        "ci": [
+          0.7889107142857146,
+          0.9269642857142862
+        ]
+      },
+      "type_accuracy": {
+        "value": 0.8230297619047621,
+        "ci": [
+          0.740779761904762,
+          0.8755357142857143
+        ]
+      },
+      "r_w": {
+        "value": 0.8223082336382826,
+        "ci": [
+          0.7754831375521039,
+          0.8660477453580915
+        ]
+      },
+      "flag_precision": {
+        "value": 0.9164577873988835,
+        "ci": [
+          0.7786498622693487,
+          1.0
+        ]
+      }
+    }
+  }
+}

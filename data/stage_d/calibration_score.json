@@ -1,0 +1,46 @@
+{
+  "cases": 100,
+  "split": "train",
+  "source": "saved calibration runs (D28), skill v2",
+  "score": "app/agent/score.py",
+  "model_calls": 0,
+  "weightings": {
+    "stratified sample": {
+      "0.95": {
+        "threshold": 0.8438,
+        "kept": 26,
+        "kept_weight": 26.0,
+        "accuracy": 0.9615384615384616,
+        "coverage": 0.26
+      },
+      "0.9": {
+        "threshold": 0.8438,
+        "kept": 26,
+        "kept_weight": 26.0,
+        "accuracy": 0.9615384615384616,
+        "coverage": 0.26
+      }
+    },
+    "TRAIN type mix": {
+      "0.95": {
+        "threshold": 0.9375,
+        "kept": 1,
+        "kept_weight": 14.5,
+        "accuracy": 1.0,
+        "coverage": 0.004534083802376485
+      },
+      "0.9": {
+        "threshold": 0.9375,
+        "kept": 1,
+        "kept_weight": 14.5,
+        "accuracy": 1.0,
+        "coverage": 0.004534083802376485
+      }
+    }
+  },
+  "chosen_threshold_on_train_mix": {
+    "threshold": 0.8438,
+    "accuracy": 0.7534633870511733,
+    "coverage": 0.22120075046904314
+  }
+}

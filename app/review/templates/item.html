@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}{{ state.ledger_id }} review{% endblock %}
+{% block body %}
+<h1>{{ state.ledger_id }}</h1>
+<p class="muted">Bot status: <strong>{{ state.bot.payload.status if state.bot else '-' }}</strong>
+  &middot; model {{ s.model }} &middot; {{ s.queries_used }}/{{ s.budget }} queries
+  &middot; {{ s.model_calls }} calls &middot; est. ${{ '%.4f'|format(s.cost_usd) }} &middot; {{ s.latency_s }} s</p>
+<p><a id="records-link" href="{{ url_for('records', ledger_id=state.ledger_id) }}">View all ledger and bank records for this item</a></p>
+
+<div class="card">
+  <div class="grid">
+    <div><label>Verdict</label>{{ a.verdict }}</div>
+    <div><label>Exception type</label>{{ a.exception_type or '-' }}</div>
+    <div><label>Resolution</label><span class="{{ 'tag escalate' if a.resolution == 'escalate' }}">{{ a.resolution }}</span>
+      {% if a.escalation_reason %}<br><span class="muted" id="escalation">escalated by Python: {{ a.escalation_reason }}</span>{% endif %}</div>
+    {% if a.proposed_resolution is defined %}<div><label>Agent's proposed resolution</label>{{ a.proposed_resolution or '-' }}</div>{% endif %}
+    <div><label>Matched bank rows</label>{% for b in a.matched_bank_ids %}<a href="{{ url_for('records', ledger_id=state.ledger_id) }}#row-{{ b }}">{{ b }}</a>{{ ', ' if not loop.last }}{% else %}-{% endfor %}</div>
+  </div>
+  <div id="routing-score">
+    <h2>Routing score (Python)</h2>
+    {% if a.score is defined %}
+    <p><strong>{{ '%.2f'|format(a.score) }}</strong>
+      {% if threshold is not none %}&middot; threshold {{ threshold }}:
+        {% if a.score < threshold %}<span class="tag escalate">below, sent to a person</span>{% else %}at or above, no doubt escalation{% endif %}{% endif %}
+      &middot; the average of four checks Python makes, each 0 to 1:</p>
+    {% if s.score_parts %}
+    <table><tr><th>Check</th><th>Value</th><th>What it means</th></tr>
+      {% for key, label, meaning in score_parts %}<tr><td>{{ label }}</td><td class="num">{{ '%.3g'|format(s.score_parts[key]) }}</td>
+        <td class="muted">{{ meaning }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">The four parts were not recorded for this suggestion.</p>{% endif %}
+    {% else %}<p class="muted">No routing score: this suggestion was recorded before Python routing (D29).</p>{% endif %}
+    <p class="muted" id="model-confidence"><small>Model's own confidence: {{ '%.2f'|format(a.confidence) }} (recorded only; it does not route anything).</small></p>
+  </div>
+  <h2>Reason</h2>
+  <p id="reason">{{ a.reason }}</p>
+  <p class="muted">Money figures in the reason come from the amount checks below, recomputed by Python.</p>
+  {% if a.missing_evidence %}
+  <h2>Missing evidence</h2>
+  <ul>{% for m in a.missing_evidence %}
+    {% if m is mapping %}<li>{% if m.blocking %}<span class="tag reject">blocking</span> {% endif %}{{ m.item }}</li>
+    {% else %}<li>{{ m }}</li>{% endif %}{% endfor %}</ul>
+  {% endif %}
+  {% if s.validation_notes %}
+  <h2 class="error">Validation notes</h2>
+  <pre>{{ s.validation_notes|tojson(indent=2) }}</pre>
+  {% endif %}
+</div>
+
+{% if s.skill_evidence %}
+<h2>Approved skill evidence (run by Python)</h2>
+{% if s.skill_conflicts %}<ul class="error" id="skill-conflicts">{% for c in s.skill_conflicts %}<li>Conflict: {{ c }}</li>{% endfor %}</ul>{% endif %}
+{% for ev in s.skill_evidence %}
+<div class="table-wrap"><table>
+  <tr><th colspan="4">{{ ev.skill }}: {{ ev.title }}{% if ev.error %} <span class="error">({{ ev.error }})</span>{% endif %}</th></tr>
+  <tr><th>Bank row</th><th>Signal</th><th>Meaning</th><th>Suggests</th></tr>
+  {% for r in ev.rows %}<tr><td>{{ r.bank_id }}</td><td><code>{{ r.signal }}</code></td><td>{{ r.meaning }}</td><td>{{ r.suggests or '-' }}</td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% endif %}
+
+<h2>Amount checks (validated in Python)</h2>
+{% if s.amount_checks %}
+<div class="table-wrap"><table>
+  <tr><th>Check</th><th>What</th><th>Calculation</th><th>Result</th></tr>
+  {% for c in s.amount_checks %}
+  <tr><td>{{ c.name }}</td><td>{{ c.description }}</td>
+      <td><code>{{ c.operation }}:
+        {% for o in c.operands %}{{ o.sign if c.operation == 'signed_sum' }}{{ o.row_id }}.{{ o.field }} {% endfor %}</code></td>
+      <td class="num" title="exact: {{ c.value }}">{{ c|check_value }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">None.</p>{% endif %}
+
+<h2>Cited rows (from the agent's snapshot)
+  <small><a href="{{ url_for('records', ledger_id=state.ledger_id) }}">all records</a></small></h2>
+{% for table in ['ledger', 'bank'] %}{% if rows[table] %}
+<div class="table-wrap"><table>
+  <tr>{% for k in rows[table][0] %}<th>{{ k }}</th>{% endfor %}</tr>
+  {% for r in rows[table] %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+{% endif %}{% endfor %}
+
+<h2 id="scratchpad">Scratchpad</h2>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Hypothesis</th><th>SQL and params</th><th>Returned</th><th>Outcome</th></tr>
+  {% for st in s.scratchpad %}
+  <tr><td>{{ st.step }}</td><td>{{ st.hypothesis }}</td>
+      <td><pre>{{ st.sql }}</pre><span class="muted">params: {{ st.params|tojson }}</span></td>
+      <td>{{ st.returned_row_ids|join(', ') or '-' }}</td><td>{{ st.outcome }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No queries.</td></tr>{% endfor %}
+</table></div>
+
+<h2>Decision</h2>
+{% if state.decision %}{% set d = state.decision %}
+<div class="card" id="decision">
+  <span class="tag {{ d.payload.decision }}">{{ d.payload.decision|past }}</span> by {{ d.actor }} at {{ d.ts }}
+  <p>Final: {{ d.payload.final.verdict }} {{ d.payload.final.exception_type or '' }},
+     {{ d.payload.final.resolution }}, bank rows {{ d.payload.final.matched_bank_ids|join(', ') or '-' }}</p>
+  {% if d.payload.note %}<p class="muted">{{ d.payload.note }}</p>{% endif %}
+  <p class="muted">A new decision below is added to the log; it does not erase this one.</p>
+</div>
+{% endif %}
+{% if errors %}<ul class="error" id="errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="suggestion_event_id" value="{{ state.suggestion.id }}">
+  <label>Your name <input name="reviewer" value="{{ form.reviewer or reviewer }}" required></label>
+  <p class="muted">To reject, give the correct answer and say why. This correction is what Stage C learns from.</p>
+  <div class="grid">
+    <label>Verdict <select name="verdict"><option value="">-</option>
+      {% for v in verdicts %}<option {{ 'selected' if form.verdict == v }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Exception type <select name="exception_type"><option value="">-</option>
+      {% for t in exception_types %}<option {{ 'selected' if form.exception_type == t }}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Resolution <select name="resolution"><option value="">-</option>
+      {% for r in resolutions %}<option {{ 'selected' if form.resolution == r }}>{{ r }}</option>{% endfor %}</select></label>
+    <label>Matched bank ids <input name="matched_bank_ids" placeholder="B-1, B-2" value="{{ form.matched_bank_ids }}"></label>
+  </div>
+  <label>Note <textarea name="note">{{ form.note }}</textarea></label>
+  <p><button name="decision" value="approve" id="approve">Approve suggestion</button>
+     <button name="decision" value="reject" class="reject" id="reject">Reject with correction</button></p>
+</form>
+
+<h2>History</h2>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>When</th><th>Kind</th><th>Actor</th></tr>
+  {% for e in history %}<tr><td>{{ e.id }}</td><td>{{ e.ts }}</td><td>{{ e.kind }}</td><td>{{ e.actor }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
