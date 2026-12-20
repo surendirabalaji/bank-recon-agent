@@ -124,4 +124,14 @@ and F1. Report hand-made items in their own pass/fail table.
 - `answer_key.csv` is for evaluation only. **The bot and agent read only `ledger.csv` and `bank.csv`.**
 - ReconEval data: Caio Theodoro, *ReconEval* v0.1.0, CC-BY-4.0, huggingface.co/datasets/caiotheodoro/recon-eval.
 
-<!-- D10 and later go below -->
+## D10: Mock bank search is a substring filter, like the real datatable
+
+The bank search box shows a row if **any cell contains** the typed text (case-insensitive), and the
+count line reads `Showing 1 to N of N entries` / `Showing 0 to 0 of 0 entries`. Amounts are shown as raw
+plain decimals on both pages, so a typed amount matches.
+**Why:** this copies the real challenge's datatable, so the bot hits the same edge cases. For example,
+searching `100.00` also matches `1100.00` (2 entries), so the bot says Unverified.
+`data/check_rule.py` uses an exact amount match instead, so the two can disagree on such rows.
+Neither happens in the current demo data.
+
+<!-- D11 and later go below -->

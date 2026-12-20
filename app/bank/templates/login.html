@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Arcadia Bank (mock): Login{% endblock %}
+{% block body %}
+<h1>Arcadia Bank (mock)</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form id="loginForm" method="post">
+  <p><label>Email <input id="inputEmail" name="email" type="text"></label></p>
+  <p><label>Password <input id="inputPassword" name="password" type="password"></label></p>
+  <!-- The original bot clicks an <a> with text "Login", so the link submits the form. -->
+  <p><a href="#" onclick="document.getElementById('loginForm').submit(); return false;">Login</a></p>
+</form>
+{% endblock %}

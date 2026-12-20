@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Quarter Close: Transaction Review{% endblock %}
+{% block body %}
+<h1>Quarter Close: Transaction Review</h1>
+<p>Check each company transaction against the bank, then set its status.</p>
+<p><a class="btn-peters" href="{{ url_for('login') }}" target="_blank">Open Arcadia Bank</a></p>
+
+<form method="post">
+  {% for n, row in rows %}
+  <div id="transaction{{ n }}" class="transaction">
+    <strong>{{ row.date }} &middot; {{ row.counterparty }} &middot; {{ row.reference }}</strong><br>
+    <label>Account <input id="PaymentAccount{{ n }}" value="{{ row.account }}" readonly></label>
+    <label>Amount <input id="PaymentAmount{{ n }}" value="{{ row.amount }}" readonly></label>
+    <label>Status
+      <select id="Status{{ n }}" name="Status{{ n }}">
+        <option value=""></option>
+        {% for s in ["Verified", "Unverified"] %}
+        <option value="{{ s }}" {% if statuses.get(n) == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  {% endfor %}
+  <button id="submitbutton" type="submit">Submit</button>
+</form>
+
+{% if summary %}
+<div id="myModal">
+  <div class="modal-content">
+    <h2>Statuses saved</h2>
+    <p>{{ summary.total }} transactions:
+      {{ summary.counts["Verified"] }} Verified,
+      {{ summary.counts["Unverified"] }} Unverified,
+      {{ summary.counts["blank"] }} blank.</p>
+    <p>Saved to {{ summary.path }}</p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

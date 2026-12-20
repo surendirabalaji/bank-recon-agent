@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Arcadia Bank (mock): Accounts{% endblock %}
+{% block body %}
+<h1>Arcadia Bank (mock)</h1>
+<h2>Accounts</h2>
+<ul>
+  {% for name in names %}
+  <li><a href="{{ url_for('account', name=name) }}">{{ name }}</a></li>
+  {% endfor %}
+</ul>
+<p><a href="{{ url_for('logout') }}">Log out</a></p>
+{% endblock %}

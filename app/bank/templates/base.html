@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}{% endblock %}</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; max-width: 60rem; }
+    table { border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; }
+    .transaction { border: 1px solid #ccc; padding: 8px; margin-bottom: 8px; }
+    .error { color: #b00; }
+    #myModal { position: fixed; inset: 0; background: rgba(0,0,0,.4); }
+    .modal-content { background: #fff; margin: 15vh auto; padding: 1rem; width: 24rem; }
+  </style>
+</head>
+<body>
+{% block body %}{% endblock %}
+</body>
+</html>

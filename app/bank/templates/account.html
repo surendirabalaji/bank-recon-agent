@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Arcadia Bank (mock): {{ name }}{% endblock %}
+{% block body %}
+<h1>Arcadia Bank (mock)</h1>
+<p><a href="{{ url_for('accounts') }}">All accounts</a></p>
+<h2>{{ name }}</h2>
+
+<div class="dataTable-search"><input class="dataTable-input" type="search" placeholder="Search..."></div>
+
+<table id="transactions">
+  <thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Currency</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr><td>{{ row.date }}</td><td>{{ row.description }}</td><td>{{ row.amount }}</td><td>{{ row.currency }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% set n = rows|length %}
+<div class="dataTable-info">Showing {{ 1 if n else 0 }} to {{ n }} of {{ n }} entries</div>
+
+<script>
+  // Client-side filter, like the real bank's datatable: a row is shown if any cell contains the text.
+  const input = document.querySelector(".dataTable-search input.dataTable-input");
+  const rows = Array.from(document.querySelectorAll("#transactions tbody tr"));
+  const info = document.querySelector(".dataTable-info");
+
+  input.addEventListener("input", () => {
+    const query = input.value.trim().toLowerCase();
+    let shown = 0;
+    for (const row of rows) {
+      const hit = Array.from(row.cells).some(cell => cell.textContent.toLowerCase().includes(query));
+      row.hidden = !hit;
+      if (hit) shown++;
+    }
+    info.textContent = `Showing ${shown ? 1 : 0} to ${shown} of ${shown} entries`;
+  });
+</script>
+{% endblock %}

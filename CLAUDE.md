@@ -14,8 +14,8 @@ Flow: `bot (exact match) -> Unverified items -> agent (suggestion) -> human revi
 
 ```
 app/
-  bank/       mock bank website (Flask)
-  review/     human review screen (Flask)
+  bank/       mock of the 2 pages the bot drives: /review-transactions + "Arcadia Bank (mock)" (Flask)
+  review/     human review screen for agent suggestions (Flask), not the /review-transactions page
   agent/      investigator agent (LangGraph)
   db.py       SQLite storage (stdlib sqlite3)
 robot/        Robot Framework bot (.robot files)
@@ -37,7 +37,14 @@ pytest                    # run tests
 
 python data/build_demo.py # rebuild data/demo/ from ReconEval train (needs data/raw/, see below)
 python data/check_rule.py # old bot's amount-only rule vs the answer key
+
+python -m app.bank        # mock site on http://127.0.0.1:5001 (needs BANK_USER/BANK_PASSWORD in .env)
+python -m app.bank reset  # clean state: deletes output/bot_results.json
 ```
+
+Mock site pages: `/review-transactions` (company ledger, statuses), `/login`, `/accounts`,
+`/accounts/<name>`, `/health`. Data paths can be changed with env vars `LEDGER_CSV`, `BANK_CSV`,
+`RESULTS_PATH`, and the port with `BANK_PORT`.
 
 `data/raw/` (git-ignored) holds the ReconEval download:
 `load_dataset("caiotheodoro/recon-eval", cache_dir="data/raw/hf_cache").save_to_disk("data/raw/recon-eval")`.
