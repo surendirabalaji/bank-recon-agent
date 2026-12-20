@@ -77,7 +77,7 @@ The threshold depends on the model. Rerun this if the model or prompt changes.
 | [0.5, 0.6) | - | - | - |
 | [0, 0.5) | - | - | - |
 
-Chosen threshold: **TBD**. Model: TBD. Sample size: TBD. Date: TBD.
+Chosen threshold: **TBD**. Model: TBD. Sample size: TBD. Date: TBD. *(Answered later: D28 found the confidence threshold unusable (1.0); D29 set 0.8438 on the Python routing score, `gpt-6.2-sol`, 100 TRAIN cases, 2026-12-20.)*
 
 ## D7: Mock bank accounts: 5 accounts by bank code
 
@@ -263,7 +263,7 @@ recomputed by Python from cited rows.
 Scoring is a separate step (`python -m app.agent.report`), the only agent module that reads
 `answer_key.csv`.
 
-## D16: Learning loop (Stage C, skills)  PLANNED
+## D16: Learning loop (Stage C, skills)  PLANNED (built in D24-D26; v3 active since D30)
 
 Corrections come from a **simulated reviewer whose answers come from the TRAIN answer key**; the
 README must say so. From a correction, the skill writer (`gpt-6.3-astra`) drafts a skill: an
@@ -337,6 +337,9 @@ Misses: L-002/L-008/L-004 (reference convention, D16 first target) and resolutio
 caused by escalation (7 of 13 items), see D20.
 
 ## D20: Escalation vs. confidence  APPROVED and implemented 2026-12-19
+
+> Update (D29): the threshold no longer uses the model's confidence. Python routes on its own score
+> (`app/agent/score.py`, threshold 0.8438). The split between proposal and routing described here still holds.
 
 **Problem.** 7 of 13 Stage A answers are `resolution="escalate"` with confidence 0.83-0.98. That reads
 as "very sure, but please ask a human", which is inconsistent. Three causes:
@@ -443,7 +446,7 @@ In the D21 runs, L-007 was correctly called MISSING_MESSAGE but escalated becaus
 `route()` ignores blocking evidence for that type (it is still shown to the reviewer). To keep this
 safe, validation rejects a MISSING_MESSAGE answer that also lists matched bank rows.
 
-## D24: Stage C pipeline and the first skill draft (2026-12-19)  DRAFT, not active
+## D24: Stage C pipeline and the first skill draft (2026-12-19)  DRAFT, not active (v1 rejected in D25)
 
 Implements D16 in `app/skills/` (`python -m app.skills draft|show|approve`). Per skill: TRAIN cases
 (never demo items, never eval) -> investigator -> simulated reviewer (TRAIN answer key) ->
@@ -459,6 +462,8 @@ must stay silent"); 7 of the 8 failures were correct non-duplicate classificatio
 was fixed and v1 re-scored without a model call. Cost: investigator $0.28, writer $0.13.
 
 ## D25: Skill v2 and how skills reach the investigator (2026-12-19)
+
+> Update (D30): v3 replaced v2 as the active version. v2 stays in `skills/reference-convention/v2.json`.
 
 **v1 rejected** (kept in `skills/reference-convention/v1.json` with the reason): out of scope (7 extra
 field-integrity, beneficiary, and bank-code signals from 6 examples, dataset-specific literals like
@@ -505,6 +510,9 @@ Demo rerun (`output/runs/d26-run1.json`): all fields right 13/13, 0 conflicts, 1
 policy), $0.20.
 
 ## D27: Guided demo home page (2026-12-20)
+
+> Update (D31): the replay was re-recorded with skill v3 and score routing. The d26-run1 (v2) recording
+> described below is kept as `data/saved_run/agent_results.v2.json`.
 
 `/` on the review app (:5002) is a 5-step flow for an interviewer: the problem (ledger vs bank), the
 RPA bot (run, live log, action count, Verified/Unverified, Verified items that are actually wrong),
