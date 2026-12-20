@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bank Reconciliation — From RPA Bot to AI Investigator</title>
+<style>
+  @page { size: Letter; margin: 0.5in 0.6in 0.55in 0.6in; }
+  :root { --ink:#1f2328; --muted:#5d6670; --rule:#d9dde2; --accent:#24527a; }
+  * { box-sizing: border-box; }
+  body { font: 9.5pt/1.42 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; color: var(--ink); margin: 0;  font-variant-numeric: lining-nums; }
+  h1, h2, h3, th, .lab, figcaption, .src, .steps td:first-child, svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { font-size: 17pt; margin: 0 0 3px; font-weight: 700; }
+  .sub { color: var(--muted); font: 8.4pt "Helvetica Neue", Helvetica, Arial, sans-serif; margin-bottom: 10px; }
+  h2 { font-size: 11.5pt; margin: 14px 0 5px; color: var(--accent); }
+  h3 { font-size: 9.6pt; margin: 10px 0 3px; }
+  p { margin: 3px 0 7px; }
+  ul, ol { margin: 2px 0 7px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  a { color: var(--accent); }
+  code, pre { font-family: Menlo, Consolas, monospace; }
+  code { font-size: 8.2pt; }
+  .src { color: var(--muted); font-size: 7.6pt; line-height: 1.35; }
+  .src a { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 7px; font-size: 8.9pt; }
+  th, td { padding: 3px 6px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  th { font-size: 8.2pt; font-weight: 600; color: var(--muted); border-bottom: 1.5px solid #b9c0c8; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  figure, .results, pre, tr, .keep { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .results { display: grid; grid-template-columns: 1.3fr 1fr; border-top: 2px solid var(--accent); border-bottom: 1px solid var(--rule); margin: 8px 0 3px; }
+  .results > div { padding: 7px 10px 6px 0; }
+  .lab { font-size: 8pt; color: var(--muted); }
+  .big { font: 700 18pt/1.1 "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--accent); margin: 2px 0; }
+  .big small { font-size: 9pt; font-weight: 400; color: var(--muted); }
+  pre { font-size: 8.2pt; line-height: 1.45; background: #f5f6f8; border-left: 3px solid #b9c0c8; padding: 5px 10px; margin: 4px 0 6px; white-space: pre; }
+  figure { margin: 6px 0 8px; }
+  figcaption { font-size: 7.9pt; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .shot { width: 100%; border: 1px solid var(--rule); }
+  .steps td { border: 0; padding: 1.5px 4px; }
+  .steps td:first-child { width: 14px; color: var(--accent); font-weight: 700; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .refs li { font-size: 8.2pt; }
+</style>
+</head>
+<body>
+
+<h1>Bank Reconciliation — From RPA Bot to AI Investigator</h1>
+<div class="sub">Interview take-home by Suren, December 2026. Code, data and saved runs: <a href="https://github.com/surendirabalaji/bank-recon-agent/tree/c8c461b">github.com/surendirabalaji/bank-recon-agent</a> (commit c8c461b). The official results are from commit b18c2b1 (decision D28); everything measured after them is a follow-up check and is labelled as one.</div>
+
+<h2>1. The problem and what I built</h2>
+<p>A finance team has to confirm that every payment in the company's own books (the ledger) also appears on the bank statement with the right amount, date and payee. This is bank reconciliation. A payment that doesn't line up is called an exception, and someone has to work out what went wrong.</p>
+<p>My starting point is a public example from Robocorp, a company that makes RPA tools. RPA (robotic process automation) is software that clicks through websites the way a person would. Their example bot reads the company's list of transactions, logs in to a bank website, types each amount into the search box, and marks the transaction Verified if exactly one bank row comes back. Anything else is marked Unverified.</p>
+<p>I kept that bot and its rule. I ported it to run against a small copy of the two web pages it uses, which I built so the demo works on one laptop. Then I added three things:</p>
+<ul>
+  <li>an AI investigator that looks at every transaction in more depth and suggests what, if anything, is wrong;</li>
+  <li>a review screen where a person approves or rejects each suggestion, with a permanent record of every step;</li>
+  <li>a way to test the whole system on 800 practice cases whose answers are known.</li>
+</ul>
+
+<h3>Why checking the amount is not enough</h3>
+<p>Two transactions from the demo show the problem.</p>
+<p><b>L-006.</b> The ledger shows a payment of $18,766.17 to Acme Corporation on 19 September 2025. The bank has exactly one row for that amount, so the bot marks it Verified. But the bank posted it on 20 September, a day later. The bot never looks at dates, so the error goes through.</p>
+<p><b>L-010.</b> The ledger shows $10,000.00 from Beta Corp. The money arrived in two parts, $6,000 and $4,000, three days apart. No single bank row says $10,000, so the bot can only say Unverified and leave it for a person to piece together.</p>
+<p>The AI investigator is built for cases like these. For each transaction it searches the nearby bank and ledger records, points to the exact rows it relied on, and suggests a verdict (match or exception), the kind of problem, and what to do about it. Ordinary code, without AI, redoes every calculation the AI makes. A person makes the final call on every item.</p>
+
+<div class="results">
+  <div><div class="lab">Right match-or-exception call on unseen test cases</div>
+    <div class="big">85.0% <small>vs 66.0% for the bot</small></div>
+    <div class="lab">19 percentage points better</div></div>
+  <div><div class="lab">AI time per transaction</div>
+    <div class="big">9.5 s</div>
+    <div class="lab">about 1.2 cents in AI fees</div></div>
+</div>
+<p class="src">The test cases are from the public ReconEval dataset and were never used while building the system. The AI was run on a sample of 141 of them, weighted to match the full set of 800; the bot's rule was run on all 800. The likely range for the 85.0% is 77% to 90%. Source: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/b18c2b1/data/stage_d/summary.json">data/stage_d/summary.json</a>, official run of 20 Dec 2026 (commit b18c2b1).</p>
+
+<h3>Where it helps and where it doesn't</h3>
+<p>Most of the gain comes from problems the bot can't see because the amount is right. On the test set the bot missed all 42 cases with the wrong payee name and all 52 with the wrong date. In the sample, the AI caught all 14 wrong-payee cases and 9 of the 14 wrong-date cases.</p>
+<p>It is weak on one kind of problem: a bank code in the payment description that doesn't match the account. The version used in the official test caught none of the 14 sampled cases. It also never correctly names a rarer kind the dataset calls a partial match. Two later changes help, but they are follow-up checks, not official results: a reworded skill caught 9 of 13 such cases in a rerun, and the program now compares the bank code itself, so an answer that misses it always gets a warning (section 3).</p>
+<p>The system doesn't decide anything on its own yet. Every suggestion goes to a person. The AI does the digging and shows its evidence, but someone still reviews each item. Section 3 explains why.</p>
+
+<h2>2. How to try the demo</h2>
+<p>It takes about five minutes and needs no API key (the password that lets software use an AI service). The default mode, "Replay saved run", plays back a real run I recorded earlier, so it costs nothing. "Run live" does it for real. It needs an OpenAI key and the bank login in the settings file (<code>.env</code>), and costs about 20 cents for the 13 transactions.</p>
+<p>You need Python 3.12 and Node.js installed. In a terminal:</p>
+<pre>git clone https://github.com/surendirabalaji/bank-recon-agent
+cd bank-recon-agent
+make setup     # installs everything and creates the settings file
+make demo      # starts the two local websites and opens the home page
+make stop      # when you are done</pre>
+<p>The home page opens at <code>http://127.0.0.1:5002/</code>. Without keys, <code>make demo</code> prints a warning and carries on in replay mode. I ran these steps on a fresh copy of the repository on 20 December 2026: setup took 34 seconds, and <code>make test</code> passed 139 tests and skipped 1 (it needs the dataset download, which is not in the repository). Each time you run <code>make demo</code> it clears earlier results and review decisions.</p>
+<table class="steps keep">
+<tr><td>1</td><td>Click "RPA bot", then "Replay saved run". You should see 111 browser actions in 3.12 seconds, with 5 transactions Verified and 8 Unverified. L-004 and L-006 are marked as ones the bot got wrong. Each step of the home page starts with a "What you will see" box listing these numbers.</td></tr>
+<tr><td>2</td><td>Click "AI agent", then "Replay saved run". You should see all 13 classified correctly, 1 given a warning for a person (L-005: an amount mismatch always needs one), and $0.20 in AI fees. Below the table, guided walkthroughs of L-006 and L-010 show each search and check.</td></tr>
+<tr><td>3</td><td>Click "Human review", then "Open the review queue", then L-010. The page shows the AI's reasoning, the sums it relied on and the bank rows it used.</td></tr>
+<tr><td>4</td><td>Type your name in "Your name" and click "Approve suggestion".</td></tr>
+<tr><td>5</td><td>Open "Audit log" at the top. It starts with the four decisions about the skill (one rejection, two approvals, one version superseded). The last line should read <code>L-010 · human_decision · your name · approve -&gt; EXCEPTION SPLIT_PAYMENT, flag-review</code>.</td></tr>
+<tr><td>6</td><td>Go back to the queue and open L-006 to see the date example.</td></tr>
+</table>
+<p class="src">The 13 demo transactions were picked by hand to show the different kinds of problem, so "13 of 13 correct" shows how the system works, not how often it is right. The test results in sections 1 and 4 measure that.</p>
+
+<h3>Walkthrough: L-010, one payment received in two parts</h3>
+<div class="cols keep" style="grid-template-columns: 1fr 1.25fr;">
+<div>
+<p>The bot marked it Unverified because no bank row equals $10,000. The AI ran 4 searches (an Unverified item gets up to 8). It found "BETA CORP PMT 1/2" for $6,000 on 6 March and "BETA CORP PMT 2/2" for $4,000 on 9 March, and called it a split payment.</p>
+<p>The AI doesn't do the arithmetic in its answer. It lists which numbers should be added, and the program adds them exactly: 6,000 + 4,000 = 10,000, a difference of 0.00 from the ledger. The dollar figures in the written reason are copied in from that calculation. The AI also noted one piece of evidence it couldn't see: the payer's note saying which invoice the money was for.</p>
+</div>
+<figure style="margin:0">
+<img class="shot" src="l010_evidence.png" alt="Review page for L-010 showing the two checked sums and the three cited rows">
+<figcaption>The review page for L-010. Top: the two sums the program checked. Bottom: the ledger row and the two bank rows the AI cited, each labelled "retrieved by agent" because one of the AI's own searches returned it.</figcaption>
+</figure>
+</div>
+<p>The suggested action, "flag for review", comes from a rule table. The routing score (explained in section 3) is 0.874, above the current cut-off of 0.8689, so the item gets no extra warning. (The official run used an older rule; under the first version of the score, 0.875 against 0.8438, the outcome was the same.) A person still has to approve it. When they do, the decision is added to the audit log, a record that the app cannot edit or delete.</p>
+
+<h3>Walkthrough: L-006, the right amount on the wrong day</h3>
+<table class="keep">
+<tr><th>Record</th><th>Date</th><th>Description</th><th class="n">Amount</th></tr>
+<tr><td>Ledger L-006</td><td>2025-09-19</td><td>ACME CORPORATION, ref. OUR-INS-002065</td><td class="n">$18,766.17</td></tr>
+<tr><td>Bank B-189</td><td>2025-09-20</td><td>CP-REF-002065 / ACME CORPORATION / CHASUS33XXX</td><td class="n">$18,766.17</td></tr>
+</table>
+<p>The bot marked it Verified because only one bank row has that amount. The AI ran a quick check (2 searches, the limit for items the bot already Verified) and reported a date mismatch. In its words: "The bank date is 2025-09-20, one day after the ledger date of 2025-09-19." The program confirmed that the amounts differ by 0.00.</p>
+<p>The rule table says a date mismatch can usually be corrected automatically. The program's own field comparison agrees: same payee, same bank code, a one-day date difference, which points to a date mismatch and nothing else. The answer scores 0.874, above the cut-off of 0.8689, so it gets no warning. Under the earlier version of the score, a 2-search check could score at most 0.8125, so this item was flagged; that changed with the current score (section 3). Either way, nothing in the books changes until a person approves it.</p>
+
+<h2>3. How it works</h2>
+<figure>
+<svg viewBox="0 0 1000 350" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2328"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#24527a"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7a828e"/></marker>
+  </defs>
+  <rect x="2" y="2" width="996" height="198" rx="8" fill="#fbfcfd" stroke="#cfd5dc"/>
+  <text x="14" y="24" font-size="14" font-weight="700" fill="#5d6670">THE APP</text>
+  <rect x="2" y="216" width="996" height="130" rx="8" fill="#f6f6f7" stroke="#b9bec7" stroke-dasharray="6 4"/>
+  <text x="14" y="236" font-size="14" font-weight="700" fill="#5d6670">BEHIND THE SCENES</text>
+  <text x="14" y="253" font-size="12" fill="#5d6670">not part of the demo</text>
+
+  <rect x="250" y="10" width="550" height="34" rx="6" fill="#eaf1f8" stroke="#24527a"/>
+  <text x="525" y="32" font-size="14" text-anchor="middle"><tspan font-weight="700">Audit log:</tspan> a permanent record of every step, which cannot be changed</text>
+
+  <rect x="12" y="72" width="178" height="90" rx="6" fill="#eef0f3" stroke="#6b7280"/>
+  <text x="101" y="95" font-size="14.5" font-weight="700" text-anchor="middle">Company ledger</text>
+  <text x="101" y="113" font-size="14.5" font-weight="700" text-anchor="middle">and bank website</text>
+  <text x="101" y="134" font-size="12.5" text-anchor="middle">a small working copy</text>
+  <text x="101" y="151" font-size="12.5" text-anchor="middle">built for the demo</text>
+
+  <rect x="212" y="72" width="178" height="90" rx="6" fill="#fff4e5" stroke="#a15c00"/>
+  <text x="301" y="95" font-size="14.5" font-weight="700" text-anchor="middle">RPA bot</text>
+  <text x="301" y="116" font-size="12.5" text-anchor="middle">searches each amount;</text>
+  <text x="301" y="133" font-size="12.5" text-anchor="middle">one hit = Verified,</text>
+  <text x="301" y="150" font-size="12.5" text-anchor="middle">otherwise Unverified</text>
+
+  <rect x="412" y="72" width="182" height="90" rx="6" fill="#f2ecf8" stroke="#6b3fa0"/>
+  <text x="503" y="95" font-size="14.5" font-weight="700" text-anchor="middle">AI investigator</text>
+  <text x="503" y="116" font-size="12.5" text-anchor="middle">checks every transaction,</text>
+  <text x="503" y="133" font-size="12.5" text-anchor="middle">cites rows, suggests an</text>
+  <text x="503" y="150" font-size="12.5" text-anchor="middle">answer (Figure 2)</text>
+
+  <rect x="616" y="72" width="182" height="90" rx="6" fill="#e9f5ec" stroke="#2b7a3d"/>
+  <text x="707" y="95" font-size="14.5" font-weight="700" text-anchor="middle">Person reviews</text>
+  <text x="707" y="116" font-size="12.5" text-anchor="middle">approves, or rejects</text>
+  <text x="707" y="133" font-size="12.5" text-anchor="middle">and enters the</text>
+  <text x="707" y="150" font-size="12.5" text-anchor="middle">correct answer</text>
+
+  <rect x="820" y="72" width="166" height="90" rx="6" fill="#ffffff" stroke="#2b7a3d" stroke-width="2"/>
+  <text x="903" y="100" font-size="14.5" font-weight="700" text-anchor="middle">Final status</text>
+  <text x="903" y="122" font-size="12.5" text-anchor="middle">only after a person</text>
+  <text x="903" y="139" font-size="12.5" text-anchor="middle">has decided</text>
+
+  <line x1="190" y1="117" x2="210" y2="117" stroke="#1f2328" stroke-width="1.6" marker-end="url(#a)"/>
+  <line x1="390" y1="117" x2="410" y2="117" stroke="#1f2328" stroke-width="1.6" marker-end="url(#a)"/>
+  <line x1="594" y1="117" x2="614" y2="117" stroke="#1f2328" stroke-width="1.6" marker-end="url(#a)"/>
+  <line x1="798" y1="117" x2="818" y2="117" stroke="#1f2328" stroke-width="1.6" marker-end="url(#a)"/>
+
+  <path d="M301,72 L330,46" stroke="#24527a" stroke-width="1.4" fill="none" marker-end="url(#ab)"/>
+  <path d="M503,72 L503,46" stroke="#24527a" stroke-width="1.4" fill="none" marker-end="url(#ab)"/>
+  <path d="M707,72 L690,46" stroke="#24527a" stroke-width="1.4" fill="none" marker-end="url(#ab)"/>
+  <text x="320" y="66" font-size="11.5" fill="#24527a">bot result</text>
+  <text x="509" y="64" font-size="11.5" fill="#24527a">suggestion</text>
+  <text x="704" y="64" font-size="11.5" fill="#24527a">decision</text>
+
+  <rect x="160" y="262" width="160" height="76" rx="6" fill="#eef0f3" stroke="#6b7280"/>
+  <text x="240" y="283" font-size="14" font-weight="700" text-anchor="middle">ReconEval data</text>
+  <text x="240" y="302" font-size="12.5" text-anchor="middle">3,198 practice cases</text>
+  <text x="240" y="319" font-size="12.5" text-anchor="middle">800 test cases</text>
+
+  <rect x="340" y="228" width="290" height="110" rx="6" fill="#ffffff" stroke="#24527a"/>
+  <text x="485" y="250" font-size="14" font-weight="700" text-anchor="middle">Teaching new checks ("skills")</text>
+  <text x="485" y="271" font-size="12.5" text-anchor="middle">uses practice cases only;</text>
+  <text x="485" y="288" font-size="12.5" text-anchor="middle">a second AI drafts a check from</text>
+  <text x="485" y="305" font-size="12.5" text-anchor="middle">corrections, tests run on new cases,</text>
+  <text x="485" y="324" font-size="12.5" text-anchor="middle" font-weight="700">and a person approves each one</text>
+
+  <rect x="652" y="228" width="334" height="110" rx="6" fill="#ffffff" stroke="#24527a"/>
+  <text x="819" y="250" font-size="14" font-weight="700" text-anchor="middle">Testing</text>
+  <text x="819" y="271" font-size="12.5" text-anchor="middle">sets the warning cut-off using practice</text>
+  <text x="819" y="288" font-size="12.5" text-anchor="middle">cases; scores the AI and the bot</text>
+  <text x="819" y="305" font-size="12.5" text-anchor="middle">on test cases (only this step</text>
+  <text x="819" y="324" font-size="12.5" text-anchor="middle">ever sees the right answers)</text>
+
+  <line x1="320" y1="300" x2="338" y2="300" stroke="#7a828e" stroke-width="1.5" marker-end="url(#g)"/>
+  <path d="M240,338 L240,343 L641,343 L641,283 L650,283" stroke="#7a828e" stroke-width="1.5" fill="none" marker-end="url(#g)"/>
+  <path d="M470,228 L470,164" stroke="#7a828e" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#g)"/>
+  <text x="462" y="200" font-size="12" fill="#5d6670" text-anchor="end">approved skills</text>
+  <path d="M720,228 L568,164" stroke="#7a828e" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#g)"/>
+  <text x="668" y="194" font-size="12" fill="#5d6670">cut-off and rule table</text>
+</svg>
+<figcaption><b>Figure 1. The whole system.</b> In the app, each transaction goes from the bot to the AI to a person, and every step is written to the audit log. Behind the scenes, the practice and test data are used to build and check the AI. Only three things pass from there into the app, shown by the dashed arrows: approved skills, the warning cut-off, and the rule table of suggested actions.</figcaption>
+</figure>
+
+<p>The AI, the program around it and the reviewer each have a fixed job.</p>
+<p><b>The AI decides</b> which searches to run, which bank rows belong to the transaction, whether it is a match or an exception and which kind, and how to word its explanation. Its searches are written in SQL, the standard language for asking questions of a database. Each search must come with a one-sentence reason, so a reviewer can follow its thinking later.</p>
+<p><b>The program checks</b> everything else, using ordinary Python code with no AI involved. For each transaction it makes a small read-only copy of the records (a "snapshot") that holds only that bank account's rows from 30 days either side, so the AI can't change anything and never sees the answers. It allows only reading, up to 200 rows per search and 2 seconds each. It checks that every row the AI cites was returned as a real table row by one of the AI's own searches (an id typed into a search does not count), or was handed over by the program itself (the transaction's own row, or a skill result), and records which. It redoes every sum to the cent, picks the suggested action from a rule table built from the practice cases, and decides whether to add a warning. If the AI's answer fails these checks twice, the program discards it and sends the item to a person marked as unresolved.</p>
+<p><b>The person decides</b> whether to approve the suggestion, or reject it and enter the correct answer. Only then is the item final.</p>
+
+<figure class="keep">
+<svg viewBox="0 0 1000 300" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2328"/></marker>
+    <marker id="bp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b3fa0"/></marker>
+  </defs>
+  <rect x="4" y="8" width="200" height="116" rx="6" fill="#eef0f3" stroke="#6b7280"/>
+  <text x="104" y="31" font-size="14.5" font-weight="700" text-anchor="middle">1. One transaction</text>
+  <text x="104" y="52" font-size="12.5" text-anchor="middle">plus the bot's result</text>
+  <text x="104" y="76" font-size="12.5" text-anchor="middle">Verified: quick check,</text>
+  <text x="104" y="93" font-size="12.5" text-anchor="middle">up to 2 searches</text>
+  <text x="104" y="114" font-size="12.5" text-anchor="middle">Unverified: up to 8</text>
+
+  <rect x="230" y="8" width="220" height="116" rx="6" fill="#eaf1f8" stroke="#24527a"/>
+  <text x="340" y="31" font-size="14.5" font-weight="700" text-anchor="middle">2. Snapshot (program)</text>
+  <text x="340" y="52" font-size="12.5" text-anchor="middle">a read-only copy of that</text>
+  <text x="340" y="69" font-size="12.5" text-anchor="middle">account's ledger and bank</text>
+  <text x="340" y="86" font-size="12.5" text-anchor="middle">rows, 30 days either side</text>
+  <text x="340" y="110" font-size="12.5" text-anchor="middle" fill="#a15c00">no answers included</text>
+
+  <rect x="476" y="8" width="190" height="116" rx="6" fill="#eaf1f8" stroke="#24527a"/>
+  <text x="571" y="31" font-size="14.5" font-weight="700" text-anchor="middle">3. Skills (program)</text>
+  <text x="571" y="52" font-size="12.5" text-anchor="middle">runs the approved</text>
+  <text x="571" y="69" font-size="12.5" text-anchor="middle">extra checks and hands</text>
+  <text x="571" y="86" font-size="12.5" text-anchor="middle">the results to the AI</text>
+  <text x="571" y="103" font-size="12.5" text-anchor="middle">as hints</text>
+
+  <rect x="692" y="8" width="304" height="116" rx="6" fill="#f2ecf8" stroke="#6b3fa0" stroke-width="1.6"/>
+  <text x="844" y="31" font-size="14.5" font-weight="700" text-anchor="middle">4. AI searches</text>
+  <text x="844" y="52" font-size="12.5" text-anchor="middle">asks questions of the snapshot</text>
+  <text x="844" y="69" font-size="12.5" text-anchor="middle">in SQL, with a reason for each;</text>
+  <text x="844" y="86" font-size="12.5" text-anchor="middle">read-only, 200 rows, 2 seconds;</text>
+  <text x="844" y="103" font-size="12.5" text-anchor="middle">every step is logged</text>
+
+  <line x1="204" y1="66" x2="228" y2="66" stroke="#1f2328" stroke-width="1.6" marker-end="url(#b)"/>
+  <line x1="450" y1="66" x2="474" y2="66" stroke="#1f2328" stroke-width="1.6" marker-end="url(#b)"/>
+  <line x1="666" y1="66" x2="690" y2="66" stroke="#1f2328" stroke-width="1.6" marker-end="url(#b)"/>
+  <path d="M760,124 C740,156 440,156 360,127" stroke="#6b3fa0" stroke-width="1.3" stroke-dasharray="5 4" fill="none" marker-end="url(#bp)"/>
+  <text x="555" y="163" font-size="12" fill="#6b3fa0" text-anchor="middle">searches read the snapshot only</text>
+
+  <rect x="692" y="176" width="304" height="118" rx="6" fill="#f2ecf8" stroke="#6b3fa0"/>
+  <text x="844" y="199" font-size="14.5" font-weight="700" text-anchor="middle">5. AI answers</text>
+  <text x="844" y="220" font-size="12.5" text-anchor="middle">match, or which kind of problem;</text>
+  <text x="844" y="237" font-size="12.5" text-anchor="middle">the bank rows it relied on;</text>
+  <text x="844" y="254" font-size="12.5" text-anchor="middle">the sums it wants checked;</text>
+  <text x="844" y="271" font-size="12.5" text-anchor="middle">a written reason</text>
+
+  <rect x="406" y="176" width="260" height="118" rx="6" fill="#eaf1f8" stroke="#24527a" stroke-width="1.6"/>
+  <text x="536" y="199" font-size="14.5" font-weight="700" text-anchor="middle">6. Program checks</text>
+  <text x="536" y="220" font-size="12.5" text-anchor="middle">cited rows were retrieved or given;</text>
+  <text x="536" y="237" font-size="12.5" text-anchor="middle">every sum redone to the cent;</text>
+  <text x="536" y="254" font-size="12.5" text-anchor="middle">one retry, then the item goes</text>
+  <text x="536" y="271" font-size="12.5" text-anchor="middle">to a person as unresolved</text>
+
+  <rect x="120" y="176" width="260" height="118" rx="6" fill="#eaf1f8" stroke="#24527a" stroke-width="1.6"/>
+  <text x="250" y="199" font-size="14.5" font-weight="700" text-anchor="middle">7. Program routes</text>
+  <text x="250" y="220" font-size="12.5" text-anchor="middle">suggested action from the</text>
+  <text x="250" y="237" font-size="12.5" text-anchor="middle">rule table; adds a warning if</text>
+  <text x="250" y="254" font-size="12.5" text-anchor="middle">the score is under 0.8689 or</text>
+  <text x="250" y="271" font-size="12.5" text-anchor="middle">something else needs a person</text>
+
+  <rect x="4" y="196" width="92" height="78" rx="6" fill="#e9f5ec" stroke="#2b7a3d"/>
+  <text x="50" y="222" font-size="13" font-weight="700" text-anchor="middle">Review</text>
+  <text x="50" y="240" font-size="13" font-weight="700" text-anchor="middle">queue</text>
+  <text x="50" y="260" font-size="11.5" text-anchor="middle">every item</text>
+
+  <path d="M844,124 L844,174" stroke="#1f2328" stroke-width="1.6" marker-end="url(#b)"/>
+  <line x1="692" y1="235" x2="668" y2="235" stroke="#1f2328" stroke-width="1.6" marker-end="url(#b)"/>
+  <line x1="406" y1="235" x2="382" y2="235" stroke="#1f2328" stroke-width="1.6" marker-end="url(#b)"/>
+  <line x1="120" y1="235" x2="98" y2="235" stroke="#1f2328" stroke-width="1.6" marker-end="url(#b)"/>
+</svg>
+<figcaption><b>Figure 2. What happens to one transaction.</b> Purple steps are done by the AI, blue steps by ordinary code, and green by a person. Whatever the outcome, the item ends up in the review queue.</figcaption>
+</figure>
+
+<h3>Why the AI also checks transactions the bot Verified</h3>
+<p>To the bot, "Verified" only means that one bank row had the same amount. In the test set, about 230 of the 381 problem cases had the right amount, including every wrong payee, wrong date, wrong bank code and duplicate payment. If the AI only looked at Unverified items, it would never see most of the real problems. So it gives Verified items a quick check of up to 2 searches, and Unverified items a full investigation of up to 8.</p>
+
+<h3>The routing score, and why everything still reaches a person</h3>
+<p>The AI reports how confident it is, but in testing it said 99% for right and wrong answers alike, so that number is recorded and not used. In the official run, routing on it gave every item a warning. After the official results I replaced it with a score the program computes itself, first as an average of four checks (decision D29) and now in a redesigned form (D34).</p>
+<p>The program compares the matched bank row with the ledger row field by field: the date, the payee name, the bank code in the description against the account, the reference, the currency and the amount. It asks whether the AI's answer explains exactly the differences it finds; on the practice cases, every answer that did not was wrong. It combines that with four checks on how the answer was produced (passed the checks the first time, agrees with the approved skills, how thorough the search was, and whether the amounts fit the kind of problem claimed), using three numbers fitted on 100 practice cases. Anything under 0.8689 gets a warning.</p>
+<p>That cut-off aims for at least 90% of the unwarned answers to be right on the practice cases. I tried 95% first, but when I refitted on part of the practice cases and tested on the rest, it held only 88.5%; the 90% target held at 93.2%, and no wrong-payee or wrong-bank-code answer slipped through. I made that switch after seeing the follow-up numbers on the test cases, so the test-case figures for it in section 4 are a rough guide. One blind spot remains: some date mismatches show the same date in both rows, so no field check can see them. They are the only wrong answers the cut-off lets through.</p>
+<p>A warning is only a label. Every suggestion still waits for a person, with or without one.</p>
+
+<h3>Skills: teaching the AI new checks</h3>
+<p>A skill is an extra check written as a database query. The program runs it before the AI starts and hands the result over as a hint. A second AI model drafts skills from corrections. For this project the corrections came from a simulated reviewer, which marked the AI's practice answers against the known answers; no real people were involved. A new skill has to pass tests on cases it wasn't built from, and a person has to approve it before it is used. One skill exists in three versions. I rejected the first, the second was used in the official test, and the third is in use now; the second is marked superseded. Every approval and rejection is also written to the audit log. Corrections that reviewers enter in the app are saved so this can be done with real feedback later. The full history, with the exact queries and test results, is in <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/c8c461b/docs/skill_lifecycle.md">docs/skill_lifecycle.md</a>.</p>
+
+<h2>4. The data and the test results</h2>
+<p>ReconEval (version 0.1.0, by Caio Theodoro) is a free public dataset under a licence that allows reuse with credit (CC-BY-4.0). It has 3,198 practice cases and 800 test cases. Each case is a made-up ledger entry and bank row, labelled with the correct answer: a match, or one of nine kinds of problem, each with a severity weight. I chose it because it is public, has known answers, and covers the problems an amount check misses. Its limit is that each case has at most one possible bank row, so the AI never has to choose between several candidates.</p>
+<p>I took three steps to keep the test fair.</p>
+<ul>
+  <li>The AI sees only the ledger fields (date, payee, reference, amount, currency, exchange rate, account) and the bank fields (date, description, amount, currency, account). The correct answers sit in a separate file that only the scoring step reads. An automated test plants fake answer values and fails if any of them reach the AI.</li>
+  <li>Everything I tuned (the rule table, the skills and the cut-off) used only the practice cases. The 800 test cases were used once, for the official results. The follow-up checks afterwards reuse the saved answers from that run, apart from one 37-case rerun, and the current cut-off was chosen after their numbers were seen. That is why they are labelled follow-up.</li>
+  <li>The 13-transaction demo is separate. It has 8 practice cases, 4 cases I made up (a bank fee, a split payment, two invoices paid together, and a currency conversion with a fee) and 10 unrelated bank rows as distractions. Unlike the dataset, it makes the AI choose between several rows.</li>
+</ul>
+
+<table class="keep">
+<tr><th>Official test, 20 Dec 2026</th><th class="n">Bot (amount only)</th><th class="n">AI, no skill</th><th class="n">AI with skill</th></tr>
+<tr><td>Right match-or-exception call</td><td class="n">66.0%</td><td class="n">70.7%</td><td class="n">85.0%</td></tr>
+<tr><td>Right kind of problem</td><td class="n">47.2%</td><td class="n">65.4%</td><td class="n">80.5%</td></tr>
+<tr><td>Precision: when it flags a problem, how often there really is one</td><td class="n">78.5%</td><td class="n">67.2%</td><td class="n">91.2%</td></tr>
+<tr><td>Severity-weighted recall: share of real problems caught, serious ones counting more</td><td class="n">0.398</td><td class="n">0.779</td><td class="n">0.740</td></tr>
+<tr><td>Average AI time per transaction</td><td class="n">not measured</td><td class="n">10.9 s</td><td class="n">9.5 s</td></tr>
+<tr><td>AI fees per transaction</td><td class="n">none</td><td class="n">1.5 cents</td><td class="n">1.2 cents</td></tr>
+</table>
+<p class="src">Source: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/b18c2b1/data/stage_d/summary.json">data/stage_d/summary.json</a> at commit b18c2b1. "With skill" means skill version 2. The bot column applies the same amount rule in code to all 800 test cases.</p>
+<p>The AI was run on 141 test cases, about 14 of each kind, and the results were weighted to match how common each kind is in the full 800. Both AI versions ran on the same 141 cases; a $6 spending cap stopped 17 of the 300 planned runs. Severity-weighted recall is the dataset's own measure. Each kind of problem has a weight from 0.2 to 1.0. For the most serious kinds (weight 0.9 or more) any flag counts as a catch, and for the others the AI must name the exact kind. Flagging every case as a problem would score 0.667.</p>
+<p>The skill was a trade-off. It raised the right-call rate by 14 points and the right-kind rate by 15, and precision went from 67% to 91%. It also lowered severity-weighted recall by 0.038, because its hint that a reference number looked "normal" talked the AI out of flagging some wrong bank codes and damaged fields.</p>
+<p><b>Follow-up checks, not part of the official results.</b> These were designed after the official numbers were known, so they are a rough guide only.</p>
+<ul>
+  <li><b>Routing.</b> Applied to the official answers (skill version 2), the first version of the program's score would have warned on 94.5% of test cases, counting the 12.6% that always need a person (amount mismatches). The current score, at its 0.8689 cut-off, warns on 26.3% (weighted to the full 800), and 96.8% of the rest are right. Counted plainly on the 141-case sample: 59 warned, and 77 of the other 82 right. All 5 wrong ones are date mismatches with the same date in both rows, and none of the 28 wrong-payee or wrong-bank-code cases goes without a warning.</li>
+  <li><b>Reworded skill (version 3).</b> Run again on 37 test cases of three kinds, it caught 9 of 13 wrong bank codes (up from none) but named only 5 of 12 duplicate payments correctly (down from 8). The missed duplicates were all given warnings.</li>
+  <li><b>Cited rows.</b> I tightened the check that every cited row was really returned by the AI's own searches, and replayed it on all saved answers. None fails. But the official runs did not save the AI's searches, so 127 of the 142 answers without the skill cannot be re-checked, and answers with the skill pass only because the skill lists every bank row.</li>
+</ul>
+
+<h2>5. Time and effort</h2>
+<table class="keep">
+<tr><th style="width:30%">What</th><th>Result</th></tr>
+<tr><td>How long the bot takes<br><span class="src">measured, saved demo run</span></td><td>111 clicks and page reads across 13 transactions, in 3.12 seconds. That is 8 actions per transaction plus 7 for logging in and moving between pages.</td></tr>
+<tr><td>Manual work the bot replaces<br><span class="src">estimate</span></td><td>If a person took 5 seconds per action (my assumption), 1,000 transactions would take 8 × 1,000 × 5 seconds, about 11.1 hours of clicking. This saving comes from the original bot, which existed before my work.</td></tr>
+</table>
+<p>Keep these numbers apart. The AI's 9.5 seconds per transaction is computer time from the official test. In the demo run it averaged 11.3 seconds, 147 seconds for all 13 transactions. The bot's 3.12 seconds comes from a separate run.</p>
+
+<h2>6. What I learned and what I would do next</h2>
+<p>The AI is most useful on problems the amount check can't see, such as a wrong payee, a wrong date or a duplicate, and on payments split or combined across several bank rows. There it gives the reviewer the exact rows and a sum they can trust.</p>
+<p>The biggest gap in the official run was routing: the system could not tell a correct quick check from a wrong one, so every transaction the bot Verified went to a person with a warning. The field-by-field comparison I planned as the next step now drives the routing score (section 3). A quick check that agrees with the fields no longer gets a warning automatically, and an answer that ignores a wrong payee or bank code always does. This is a follow-up result, measured after the official test.</p>
+<p>Next, I would give the AI the same comparison as evidence, the way it receives skill results today. Its explanations, and the automatic grader (a second AI model I used to check them), still miss the bank code. A mismatch would not decide anything: it is a fact for the AI to interpret. Then I would find what marks the date mismatches that show identical dates, give quick checks more searches, refit the cut-off on fresh practice cases, and measure once on a fresh test sample. I would save the AI's searches in every test run, so its citations can always be re-checked, and test on harder cases than ReconEval has: several plausible bank rows for one payment, messy descriptions, and fees, split payments and combined payments. Finally, I would run the timed reviewer study described below.</p>
+
+<h3>Future measurements</h3>
+<p>I have not yet measured how much time the AI saves the person reviewing each transaction. To measure it, I would give the same reviewers matched sets of cases with known answers, once with only the bot's result and once with the AI's evidence and suggestion as well, in alternating order. I would record how long each case takes and whether the decision was right.</p>
+
+<h3>Sources</h3>
+<ol class="refs">
+  <li>Original bot: <a href="https://github.com/robocorp/example-quarter-close-challenge">github.com/robocorp/example-quarter-close-challenge</a>. My version: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/c8c461b/bot/reconcile.robot">bot/reconcile.robot</a>.</li>
+  <li>Dataset: Caio Theodoro, ReconEval v0.1.0, CC-BY-4.0, <a href="https://huggingface.co/datasets/caiotheodoro/recon-eval">huggingface.co/datasets/caiotheodoro/recon-eval</a>.</li>
+  <li>Official test results: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/b18c2b1/data/stage_d/summary.json">data/stage_d/summary.json</a> (commit b18c2b1, D28). Follow-up checks: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/c8c461b/data/stage_d/routing_d34.json">routing_d34.json</a> (D34) and <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/c8c461b/data/stage_d/citations_d35.json">citations_d35.json</a> (D35). The reason behind each design choice, D1 to D35: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/c8c461b/DECISIONS.md">DECISIONS.md</a>.</li>
+  <li>Demo recording: <a href="https://github.com/surendirabalaji/bank-recon-agent/tree/c8c461b/data/saved_run">data/saved_run</a> and <a href="https://github.com/surendirabalaji/bank-recon-agent/tree/c8c461b/data/demo">data/demo</a>. AI code: <a href="https://github.com/surendirabalaji/bank-recon-agent/tree/c8c461b/app/agent">app/agent</a>. All 140 automated tests pass (139 on a fresh copy without the dataset download, which skips one).</li>
+</ol>
+</body>
+</html>

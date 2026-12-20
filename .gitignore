@@ -7,4 +7,6 @@ __pycache__/
 .pytest_cache/
 log.html
 report.html
+!docs/report/report.html
 output.xml
+.DS_Store
