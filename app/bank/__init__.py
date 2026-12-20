@@ -116,9 +116,10 @@ def create_app(overrides=None):
     def account(name):
         if "user" not in session:
             return redirect(url_for("login"))
-        if name not in account_names():
+        names = account_names()
+        if name not in names:
             abort(404)
         rows = [row for row in bank() if row["account"] == name]
-        return render_template("account.html", name=name, rows=rows)
+        return render_template("account.html", name=name, names=names, rows=rows)
 
     return app

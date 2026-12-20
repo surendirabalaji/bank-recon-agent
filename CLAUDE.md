@@ -18,7 +18,7 @@ app/
   review/     human review screen for agent suggestions (Flask), not the /review-transactions page
   agent/      investigator agent (LangGraph)
   db.py       SQLite storage (stdlib sqlite3)
-robot/        Robot Framework bot (.robot files)
+bot/          Robot Framework bot (reconcile.robot + README)
 data/         seed data; data/raw/ is git-ignored
 tests/        pytest tests
 output/       bot logs/screenshots (git-ignored)
@@ -40,6 +40,8 @@ python data/check_rule.py # old bot's amount-only rule vs the answer key
 
 python -m app.bank        # mock site on http://127.0.0.1:5001 (needs BANK_USER/BANK_PASSWORD in .env)
 python -m app.bank reset  # clean state: deletes output/bot_results.json
+robot --outputdir output bot/reconcile.robot   # the rule-based bot (site must be running);
+                                               # HEADLESS=false to watch, BASE_URL=... for another server
 ```
 
 Mock site pages: `/review-transactions` (company ledger, statuses), `/login`, `/accounts`,

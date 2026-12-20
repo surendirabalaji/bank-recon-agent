@@ -2,7 +2,10 @@
 {% block title %}Arcadia Bank (mock): {{ name }}{% endblock %}
 {% block body %}
 <h1>Arcadia Bank (mock)</h1>
-<p><a href="{{ url_for('accounts') }}">All accounts</a></p>
+<!-- Account links on every bank page, like the real app: the bot clicks the next account from here. -->
+<nav>Accounts:
+  {% for other in names %}<a href="{{ url_for('account', name=other) }}">{{ other }}</a> {% endfor %}
+</nav>
 <h2>{{ name }}</h2>
 
 <div class="dataTable-search"><input class="dataTable-input" type="search" placeholder="Search..."></div>

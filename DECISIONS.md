@@ -4,7 +4,7 @@ Each entry: what was decided, and why. Add new ones at the bottom.
 
 ## D1: Layout: one `app/` package
 
-`app/bank`, `app/review`, `app/agent`, `app/db.py`, plus `robot/`, `data/`, `tests/`.
+`app/bank`, `app/review`, `app/agent`, `app/db.py`, plus `bot/` (renamed from `robot/` when the bot was built), `data/`, `tests/`.
 **Why:** one place for all Python code, a clear separation between the bank, the review screen,
 and the agent, and few enough files to walk through in an interview.
 
