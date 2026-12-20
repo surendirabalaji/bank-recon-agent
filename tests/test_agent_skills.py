@@ -1,4 +1,4 @@
-"""Active skills reach the investigator only when approved and applicable (D25)."""
+"""Approved, applicable skills are run by Python and given as evidence; conflicts escalate (D25, D26)."""
 
 import csv
 import json
@@ -39,7 +39,7 @@ def test_only_the_newest_active_version_is_loaded(tmp_path):
     assert load_active(tmp_path) == []
 
 
-def run_items(tmp_path, references, skills):
+def run_items(tmp_path, references, skills, answers=None):
     rows = [{"id": f"L-{n}", "date": "2026-03-01", "counterparty": "A", "reference": ref,
              "amount": "1.00", "currency": "USD", "fx_rate": "", "account": "X"}
             for n, ref in enumerate(references, start=1)]
@@ -52,21 +52,52 @@ def run_items(tmp_path, references, skills):
             w.writerows(data)
     (tmp_path / "bot.json").write_text(json.dumps(
         [{"ledger_id": r["id"], "status": "Verified"} for r in rows]))
-    provider = FakeProvider([final(answer()) for _ in rows])
+    provider = FakeProvider([final(a) for a in (answers or [answer() for _ in rows])])
     results = list(investigate_all(provider, tmp_path / "ledger.csv", tmp_path / "bank.csv",
                                    tmp_path / "bot.json", tmp_path / "snaps", None, skills))
     return [r for r, _ in results], [req["input"][0]["content"] for req in provider.requests]
 
 
-def test_applicable_active_skill_is_shown_with_bound_params(tmp_path):
+def test_python_runs_the_skill_and_shows_its_signal(tmp_path):
     write_skill(tmp_path, 1, "active")
     results, messages = run_items(tmp_path, ["OUR-PAY-1", "INV-9"], load_active(tmp_path))
-    assert "Approved skill s v1" in messages[0] and 'params = ["OUR-PAY-1"]' in messages[0]
-    assert "ECHO: own reference echoed -> suggests DUPLICATE" in messages[0]
-    assert "Approved skill" not in messages[1]  # INV-9 does not start with OUR-: not applicable
+    assert "Python ran approved skill s v1" in messages[0]
+    assert "B-1: ECHO: own reference echoed -> suggests DUPLICATE" in messages[0]
+    assert "approved skill" not in messages[1]  # INV-9 does not start with OUR-: not applicable
     assert [r["skills"] for r in results] == [["s v1"], []]
+    assert results[0]["skill_evidence"][0]["rows"][0]["signal"] == "ECHO"
+    assert results[0]["queries_used"] == 0  # the skill run is not part of the query budget
 
 
-def test_no_skills_means_no_skill_text(tmp_path):
+def test_no_skills_means_no_skill_evidence(tmp_path):
     results, messages = run_items(tmp_path, ["OUR-PAY-1"], [])
-    assert "Approved skill" not in messages[0] and results[0]["skills"] == []
+    assert "approved skill" not in messages[0] and results[0]["skill_evidence"] == []
+
+
+LINK = {"operation": "signed_sum", "currency": "USD", "claimed_result": "0.00", "description": "bank - ledger",
+        "operands": [{"row_id": "B-1", "field": "amount", "sign": "+"},
+                     {"row_id": "L-1", "field": "amount", "sign": "-"}]}
+MATCH = answer(verdict="MATCH", matched_bank_ids=["B-1"], evidence_row_ids=["L-1", "B-1"],
+               confidence=0.95, reason="Same amount, date, and name.", missing_evidence=[],
+               amount_checks=[LINK])
+
+
+def test_answer_contradicting_a_skill_signal_is_escalated(tmp_path):
+    write_skill(tmp_path, 1, "active")
+    # No query was run, but B-1 came back from the Python-run skill, so citing it is allowed.
+    results, _ = run_items(tmp_path, ["OUR-PAY-1"], load_active(tmp_path), [MATCH])
+    a = results[0]["answer"]
+    assert results[0]["validation_notes"] == []
+    assert (a["resolution"], a["proposed_resolution"], a["escalation_reason"], a["confidence"]) == \
+        ("escalate", "auto-adjust", "skill_conflict", 0.95)
+    assert results[0]["skill_conflicts"] == [
+        "s v1: B-1 is ECHO (suggests DUPLICATE), but the answer says MATCH"]
+
+
+def test_answer_agreeing_with_the_skill_is_not_flagged(tmp_path):
+    write_skill(tmp_path, 1, "active")
+    dup = MATCH | {"verdict": "EXCEPTION", "exception_type": "DUPLICATE"}
+    results, _ = run_items(tmp_path, ["OUR-PAY-1"], load_active(tmp_path), [dup])
+    assert results[0]["skill_conflicts"] == []
+    assert results[0]["answer"]["escalation_reason"] is None
+    assert results[0]["answer"]["resolution"] == "auto-adjust"  # DUPLICATE -> auto-adjust (policy)

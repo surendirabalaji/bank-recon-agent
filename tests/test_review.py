@@ -162,6 +162,22 @@ def test_rates_are_shown_with_4_decimals_but_stored_exact():
     assert rate["value"] == "0.9369240159062479"
 
 
+def test_skill_evidence_and_conflicts_are_shown(tmp_path):
+    snap = write_snapshot(tmp_path / "L-1.sqlite", {"ledger": [LEDGER], "bank": [BANK], "ledger_history": []})
+    result = agent_result(snap) | {
+        "skill_evidence": [{"skill": "s v2", "title": "Reference echo", "error": None,
+                            "rows": [{"bank_id": "B-1", "signal": "ECHO", "meaning": "echoed",
+                                      "suggests": "DUPLICATE"}]}],
+        "skill_conflicts": ["s v2: B-1 is ECHO (suggests DUPLICATE), but the answer says MATCH"]}
+    (tmp_path / "bot.json").write_text("[]")
+    (tmp_path / "agent.json").write_text(json.dumps([result]))
+    app = create_app({"TESTING": True, "REVIEW_DB": str(tmp_path / "audit.db")})
+    import_results(db.connect(app.config["REVIEW_DB"]), tmp_path / "bot.json", tmp_path / "agent.json")
+    html = app.test_client().get("/item/L-1").get_data(as_text=True)
+    assert "Approved skill evidence" in html and "<code>ECHO</code>" in html
+    assert "Conflict: s v2: B-1 is ECHO" in html
+
+
 def test_review_code_never_reads_the_answer_key():
     for path in [*Path("app/review").glob("*.py"), Path("app/db.py")]:
         assert "answer_key" not in path.read_text(), path

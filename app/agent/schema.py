@@ -56,7 +56,8 @@ MODEL_FIELDS = ["verdict", "exception_type", "matched_bank_ids", "confidence",
                 "reason", "evidence_row_ids", "missing_evidence"]
 # Set by Python, not by the model: resolution from the policy table (D22), routing (D20).
 ROUTING_FIELDS = ["resolution", "proposed_resolution", "escalation_reason"]
-ESCALATION_REASONS = ["validation_failed", "no_policy", "blocking_evidence", "below_threshold", "policy"]
+ESCALATION_REASONS = ["validation_failed", "no_policy", "blocking_evidence", "skill_conflict",
+                      "below_threshold", "policy"]
 
 
 def _drop_keys(node, keys):

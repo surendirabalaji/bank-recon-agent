@@ -42,6 +42,7 @@ def case_message(target, rpa_status, budget, skill_texts=()):
     text = (f"Target ledger row:\n{fields}\n\nBot status: {rpa_status}\n"
             f"{focus} Query budget: {budget} queries.")
     if skill_texts:
-        text += ("\n\nApproved skills that apply to this row (use them if helpful; they count against "
-                 "the budget; you may still write your own queries):\n\n" + "\n\n".join(skill_texts))
+        text += ("\n\nEvidence from approved skills (already run by Python on this snapshot; not part "
+                 "of your query budget; you may still write your own queries):\n\n"
+                 + "\n\n".join(skill_texts))
     return text

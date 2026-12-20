@@ -9,7 +9,7 @@ import json
 from pydantic import ValidationError
 
 from app.agent.prompts import INSTRUCTIONS, case_message
-from app.agent.skills import skill_text
+from app.agent.skills import conflicts, evidence_text, run_skill
 from app.agent.provider import estimate_cost
 from app.agent.sandbox import run_query
 from app.agent.policy import load_policy
@@ -47,8 +47,11 @@ class Investigation:
         self.queries_used = 0
         self.scratchpad = []
         self.calls = []
+        # Python runs applicable approved skills itself (D26): evidence, not part of the query budget.
         self.skills = [f"{s['name']} v{s['version']}" for s in skills]  # recorded for the audit
-        texts = [skill_text(s, target) for s in skills]
+        self.skill_evidence = [run_skill(s, target, snapshot_path) for s in skills]
+        self.seen_ids |= {r["bank_id"] for ev in self.skill_evidence for r in ev["rows"]} & self.known_ids
+        texts = [evidence_text(ev) for ev in self.skill_evidence]
         self.items = [{"role": "user", "content": case_message(target, rpa_status, budget, texts)}]
 
     def ask(self, tools_on):
@@ -96,8 +99,10 @@ class Investigation:
         if errors:
             return None, errors
         public = {k: v for k, v in answer.model_dump().items() if k in MODEL_FIELDS} | {"reason": reason}
-        public = route(public, self.policy, self.threshold)
-        return {"answer": public, "amount_checks": checks, "raw_reason": answer.reason}, []
+        found = conflicts(public, self.skill_evidence)
+        public = route(public, self.policy, self.threshold, found)
+        return {"answer": public, "amount_checks": checks, "raw_reason": answer.reason,
+                "skill_conflicts": found}, []
 
     def run(self):
         reply = self.ask(tools_on=True)
@@ -122,8 +127,9 @@ class Investigation:
             if errors:
                 notes.append({"attempt": 2, "errors": errors})
                 result = {"answer": escalation(["a valid answer: " + e for e in errors]),
-                          "amount_checks": [], "raw_reason": None}
+                          "amount_checks": [], "raw_reason": None, "skill_conflicts": []}
 
         return {**result, "validation_notes": notes, "queries_used": self.queries_used,
-                "budget": self.budget, "skills": self.skills, "scratchpad": self.scratchpad,
+                "budget": self.budget, "skills": self.skills, "skill_evidence": self.skill_evidence,
+                "scratchpad": self.scratchpad,
                 "calls": self.calls}

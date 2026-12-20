@@ -484,3 +484,22 @@ ran the skill SQL verbatim; it took the rule (statement reference = first descri
 OUR echo = duplicate; CP + same number = normal) into its own queries and reasoning. So the gain came
 from the skill as guidance, and the skill's tested SQL is not what Python checked for these answers.
 One run, 13 items: not yet evidence of stability (Stage D measures it on TRAIN with and without skills).
+
+## D26: Python runs approved skills; contradictions escalate (2026-12-20)
+
+**Why:** in the D25 run the investigator never ran the skill SQL as written; it re-derived the rule
+in its own queries, so the tested SQL was not what produced the answers.
+
+**Now** (`app/agent/skills.py`): for each applicable active skill, Python runs the skill's SQL itself
+on the item's snapshot and puts the result (bank row -> signal -> meaning -> suggested type) in the
+case message as evidence. It does not use the query budget. Bank ids it returns count as seen, so the
+agent may cite them. The result records `skill_evidence`.
+
+**Contradiction rule:** if a skill signal on a bank row the answer matched or cited suggests type T and
+the answer says something else, Python escalates with `skill_conflict` (keeping the agent's proposal
+and confidence) and records the conflict. Not a rejection: the skill could be wrong, so a person
+decides. One-directional on purpose: a silent skill proves nothing. The review screen shows the
+evidence and any conflict.
+
+Demo rerun (`output/runs/d26-run1.json`): all fields right 13/13, 0 conflicts, 1 escalation (L-005,
+policy), $0.20.

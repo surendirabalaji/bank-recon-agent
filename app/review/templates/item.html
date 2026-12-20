@@ -32,6 +32,18 @@
   {% endif %}
 </div>
 
+{% if s.skill_evidence %}
+<h2>Approved skill evidence (run by Python)</h2>
+{% if s.skill_conflicts %}<ul class="error" id="skill-conflicts">{% for c in s.skill_conflicts %}<li>Conflict: {{ c }}</li>{% endfor %}</ul>{% endif %}
+{% for ev in s.skill_evidence %}
+<div class="table-wrap"><table>
+  <tr><th colspan="4">{{ ev.skill }}: {{ ev.title }}{% if ev.error %} <span class="error">({{ ev.error }})</span>{% endif %}</th></tr>
+  <tr><th>Bank row</th><th>Signal</th><th>Meaning</th><th>Suggests</th></tr>
+  {% for r in ev.rows %}<tr><td>{{ r.bank_id }}</td><td><code>{{ r.signal }}</code></td><td>{{ r.meaning }}</td><td>{{ r.suggests or '-' }}</td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% endif %}
+
 <h2>Amount checks (validated in Python)</h2>
 {% if s.amount_checks %}
 <div class="table-wrap"><table>

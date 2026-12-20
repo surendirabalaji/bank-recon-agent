@@ -54,6 +54,8 @@ def import_results(conn, bot_path, agent_path):
             payload = {k: r[k] for k in ["rpa_status", "snapshot", "answer", "amount_checks",
                                          "raw_reason", "validation_notes", "queries_used",
                                          "budget", "scratchpad"]}
+            payload |= {"skill_evidence": r.get("skill_evidence", []),
+                        "skill_conflicts": r.get("skill_conflicts", [])}  # absent in older runs
             payload |= {"model": calls[0]["model"] if calls else None, "model_calls": len(calls),
                         "cost_usd": round(sum(c["cost_usd"] for c in calls), 6),
                         "latency_s": r["latency_s"], "source_hash": h}

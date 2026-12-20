@@ -179,11 +179,12 @@ def render_reason(raw_reason, checks):
     return PLACEHOLDER.sub(lambda m: values.get(f"check_{m.group(1)}", m.group(0)), raw_reason)
 
 
-def route(public, policy, threshold=None):
-    """Set the resolution and decide escalation in Python (D20, D22).
+def route(public, policy, threshold=None, skill_conflicts=()):
+    """Set the resolution and decide escalation in Python (D20, D22, D26).
 
     proposed_resolution comes from the policy table. Escalate when the table has no entry, when
-    evidence needed to prove a link is missing, below the Stage D confidence threshold (None until
+    evidence needed to prove a link is missing, when the answer contradicts an approved skill's
+    signal (a person decides which is right), below the Stage D confidence threshold (None until
     calibrated, D17), or when the policy itself says escalate (e.g. AMOUNT_MISMATCH).
     For MISSING_MESSAGE the absent bank row *is* the finding, so missing evidence never blocks it.
     """
@@ -194,6 +195,8 @@ def route(public, policy, threshold=None):
         reason = "no_policy"
     elif blocking:
         reason = "blocking_evidence"
+    elif skill_conflicts:
+        reason = "skill_conflict"
     elif threshold is not None and public["confidence"] < threshold:
         reason = "below_threshold"
     elif proposed == "escalate":
