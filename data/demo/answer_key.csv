@@ -1,0 +1,14 @@
+ledger_id,item_id,source,verdict,exception_type,severity,resolution,expected_bank_ids
+L-001,train:recon-003049,reconeval,MATCH,,LOW,auto-adjust,B-854
+L-002,train:recon-000564,reconeval,MATCH,,LOW,auto-adjust,B-204
+L-003,train:recon-000102,reconeval,EXCEPTION,FX_CONVERSION_ERROR,HIGH,rebook,B-792
+L-004,train:recon-003758,reconeval,EXCEPTION,DUPLICATE,LOW,auto-adjust,B-858
+L-005,train:recon-001875,reconeval,EXCEPTION,AMOUNT_MISMATCH,HIGH,escalate,B-658
+L-006,train:recon-002065,reconeval,EXCEPTION,VALUE_DATE_MISMATCH,MEDIUM,auto-adjust,B-189
+L-007,train:recon-001212,reconeval,EXCEPTION,MISSING_MESSAGE,MEDIUM,flag-review,
+L-008,train:recon-000721,reconeval,MATCH,,LOW,auto-adjust,B-532
+L-009,handmade:FEE,handmade,EXCEPTION,FEE_DEDUCTION,LOW,auto-adjust,B-132
+L-010,handmade:SPLIT,handmade,EXCEPTION,SPLIT_PAYMENT,LOW,flag-review,B-130;B-195
+L-011,handmade:COMBINED,handmade,EXCEPTION,COMBINED_PAYMENT,LOW,flag-review,B-323
+L-012,handmade:COMBINED,handmade,EXCEPTION,COMBINED_PAYMENT,LOW,flag-review,B-323
+L-013,handmade:FX_FEE,handmade,EXCEPTION,FX_FEE,MEDIUM,flag-review,B-338

@@ -34,7 +34,13 @@ rfbrowser init            # one-time, needs Node.js
 cp .env.example .env      # then fill in values
 
 pytest                    # run tests
+
+python data/build_demo.py # rebuild data/demo/ from ReconEval train (needs data/raw/, see below)
+python data/check_rule.py # old bot's amount-only rule vs the answer key
 ```
+
+`data/raw/` (git-ignored) holds the ReconEval download:
+`load_dataset("caiotheodoro/recon-eval", cache_dir="data/raw/hf_cache").save_to_disk("data/raw/recon-eval")`.
 
 Commands for the bank site, bot, agent, and review screen will be added as they are built.
 
@@ -44,5 +50,7 @@ Commands for the bank site, bot, agent, and review screen will be added as they 
 - Keep code small and readable. It must be explainable line by line.
 - Do arithmetic in Python, never in the LLM.
 - Agent output is only a suggestion; nothing is final without a human.
+- The bot and the agent read only `ledger.csv` and `bank.csv`. Never give them `answer_key.csv`
+  or anything under `data/raw/`; those are for evaluation only.
 
 See `DECISIONS.md` for why each tool was chosen.

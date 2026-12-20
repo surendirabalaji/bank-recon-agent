@@ -10,6 +10,9 @@ langchain-anthropic==1.9.1
 langchain-openai==1.8.11
 # D5 (local model) is still open; its client library gets added when decided.
 
+# Data: download the recon-eval benchmark from Hugging Face
+datasets==5.2.0
+
 # Config
 python-dotenv==1.2.4
 
