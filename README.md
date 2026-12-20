@@ -23,7 +23,9 @@ make test
 
 The home page walks through five steps: the problem, the RPA bot, the AI agent, human review, and
 learning + results. "Replay saved run" is the default, so the demo needs no key and costs nothing.
-All commands are in `CLAUDE.md`; the reason behind each choice is in `DECISIONS.md` (D1-D30).
+All commands are in `CLAUDE.md`; the reason behind each choice is in `DECISIONS.md` (D1-D32).
+**Business value** (hours saved, share auto-resolved, cost per 1,000 items, risk reduction, what
+production needs): [`docs/business_value.md`](docs/business_value.md).
 
 ## Stages
 
