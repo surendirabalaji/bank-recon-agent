@@ -157,9 +157,27 @@
 </div>
 
 <h3>Results (Stage D)</h3>
-<div class="card"><p class="muted">Not run yet. Stage D will report, on the 800-case eval split: verdict and exception-type accuracy,
-  severity-weighted recall against the 0.667 always-EXCEPTION baseline, flag precision and F1, dangerous-miss rate,
-  escalation rate, calibration, cost per 1,000 cases, and latency, with and without skills.</p></div>
+{% set d = data.stage_d %}
+{% if d %}{% set s = d.s %}
+<div class="card">
+  <p>Held-out EVAL split, never used for tuning. Agent ({{ s.model }}): {{ s.sample.cases_paired }} cases stratified across MATCH and all
+    9 exception types, run with and without the skill, weighted back to the EVAL mix. Rules-only bot: all {{ s.bot.cases }} EVAL cases.
+    Escalation threshold {{ s.threshold }}, calibrated on {{ s.calibration.cases }} TRAIN cases. Brackets: 95% confidence intervals.</p>
+  <table class="compact"><tr><th>Metric</th><th>Agent + skill</th><th>Agent, no skill</th><th>Rules-only bot</th></tr>
+    {% for r in d.rows %}<tr><td>{{ r.label }}</td><td>{{ r.skills }}</td><td>{{ r.none }}</td><td>{{ r.bot }}</td></tr>{% endfor %}
+    <tr><td>R_w if every pair is flagged EXCEPTION</td><td colspan="3">{{ '%.3f'|format(s.always_exception_r_w) }} (baseline to beat)</td></tr>
+  </table>
+  {% set off = s.threshold_off_description_only.skills %}
+  <p><b>Escalation:</b> the TRAIN-calibrated threshold is {{ s.threshold }}, because the model's confidence (nearly always 0.99) does not
+    separate right answers from wrong ones, so every case goes to a person. For description only, with the threshold off: escalated
+    {{ '%.0f'|format(100 * off.uncertain_escalation_rate.value) }}% as unsure, and the rest were {{ '%.0f'|format(100 * off.accuracy_not_escalated.value) }}% right.
+    <b>Skill:</b> type accuracy up, but R_w down: it fixes duplicates and also talks the agent out of counterparty and field-corruption flags.</p>
+  <p class="muted">Judge ({{ s.judge.model }}) on {{ s.judge.n }} blinded explanations, "do the cited rows support it?":
+    skill: {{ d.judged.skills }}; no skill: {{ d.judged.no_skills }}. Total spend about ${{ '%.2f'|format(s.spent_usd) }}. Details: DECISIONS.md D28.</p>
+</div>
+{% else %}
+<div class="card"><p class="muted">Not run yet: <code>python -m app.stage_d calibrate|eval|bot|judge|report</code> (D28).</p></div>
+{% endif %}
 {% endif %}
 
 <div class="nav">

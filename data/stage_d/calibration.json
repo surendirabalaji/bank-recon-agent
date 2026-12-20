@@ -1,0 +1,23 @@
+{
+  "cases": 100,
+  "split": "train",
+  "config": "skills",
+  "model": "gpt-6.2-sol",
+  "pool": 94,
+  "pool_accuracy": 0.6914893617021277,
+  "escalated_for_other_reasons": 6,
+  "targets": {
+    "0.95": {
+      "threshold": 1.0,
+      "kept": 2,
+      "accuracy": 1.0,
+      "coverage": 0.02
+    },
+    "0.9": {
+      "threshold": 1.0,
+      "kept": 2,
+      "accuracy": 1.0,
+      "coverage": 0.02
+    }
+  }
+}

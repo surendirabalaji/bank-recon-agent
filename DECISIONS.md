@@ -285,7 +285,7 @@ TRAIN shows the pattern (counted by us, not given to the agent): every non-dupli
 TRAIN corrections -> skill writer drafts the skill -> positive + counterexample TRAIN tests -> user
 approval. Demo items are never used as the skill's test cases.
 
-## D17: Pilot, calibration, and evaluation (Stage D)  PLANNED
+## D17: Pilot, calibration, and evaluation (Stage D)  PLANNED (run as scoped down in D28)
 
 - **Pilot:** `gpt-6.2-sol` vs `gpt-6.1-terra` on the same 50 stratified TRAIN cases, same snapshots,
   budgets, and skills setting. Record results and the model chosen.
@@ -524,3 +524,78 @@ The review queue moved from `/` to `/review`. Code: `app/demo/` (blueprint + tin
   live log has content; statuses and the 111 action count are unchanged.
 - `make demo` is now guided (reset, start apps, open the home page; missing keys are named but do
   not stop it, since replay works without them). `make demo-auto` keeps the earlier end-to-end run.
+
+## D28: Stage D results (2026-12-20)
+
+**Scope (user decision, replaces the D17 run plan):** no pilot (`gpt-6.2-sol`, as in Stages A-C); hard
+spend cap $6 on estimated cost; calibration on 100 TRAIN cases; agent with and without the skill on
+150 EVAL cases stratified 15 per type (MATCH + 9 exception types); rules-only bot on all 800 EVAL cases;
+blinded judge on 20 explanations. Code: `app/stage_d/` (`python -m app.stage_d calibrate|eval|bot|judge|report`).
+Results: `data/stage_d/` (summary, per-case EVAL predictions, calibration, judge grades).
+
+**Nothing was tuned on EVAL.** Policy table (D22), skill v2 (D25/D26), prompts, budgets and the threshold
+were frozen before the EVAL run; the threshold was read from the TRAIN calibration file. Calibration
+TRAIN cases exclude the 8 demo items and all 60 cases skill v1/v2 learned from or were tested on.
+
+**Method.**
+- Cases are the Stage C kind: one ledger row and its statement row (none for MISSING_MESSAGE); the
+  bot status is the exact-amount rule. The investigator never sees labels.
+- Agent numbers are weighted back to the EVAL type mix (weight = EVAL count / sample count per type),
+  so they compare with the bot on all 800. 95% CIs: stratified bootstrap (2,000 resamples); with/without
+  differences are paired on the same cases.
+- R_w as ReconEval defines it (weight >= 0.9: any flag counts; otherwise the exact type). The
+  always-EXCEPTION baseline recomputes to 0.667 on EVAL.
+- "Escalated" in the accuracy-of-non-escalated metric means routed for doubt (`below_threshold`,
+  `blocking_evidence`, `skill_conflict`, `validation_failed`, `no_policy`), not `policy` (AMOUNT_MISMATCH
+  always escalates by the D22 table). "Correct" = verdict and type, which is what confidence claims (D22).
+- Spend cap: a case starts only if spent + (running + 1) x 1.5 x the costliest case so far stays under
+  $6 minus a $0.20 judge reserve. EVAL jobs were interleaved by type with both configs side by side, so
+  a stop leaves a paired, stratified subset.
+
+**Calibration (TRAIN, 100 cases, skills on).** Verdict+type right 69% (pool of 94 not escalated for
+other reasons). Confidence does not separate right from wrong: 89/100 answers say 0.99 or 0.999, and
+28 of those are wrong. Lowest threshold with >= 95% kept-correct: **1.0** (keeps 2 cases, coverage 2%);
+the 90% target gives the same. So the calibrated rule sends everything to a person. Most wrong answers
+were Verified cases (amount matched, 2-query short check) called MATCH: COUNTERPARTY_MISMATCH,
+PARTIAL_MATCH, VALUE_DATE_MISMATCH, FIELD_CORRUPTION.
+`config.ESCALATION_THRESHOLD` is **left at None** for the demo: 1.0 would escalate every item. Deploying
+it, or fixing confidence first (e.g. a Python-computed score), is the user's decision.
+
+**EVAL (141 of 150 cases paired; the cap stopped the last 17 of 300 runs), weighted to the EVAL mix:**
+
+| Metric | Agent + skill | Agent, no skill | Rules-only bot (800) |
+|---|---|---|---|
+| Verdict accuracy | 0.850 [0.771, 0.903] | 0.707 [0.570, 0.822] | 0.660 [0.644, 0.675] |
+| Exception-type accuracy | 0.805 [0.726, 0.855] | 0.654 [0.514, 0.768] | 0.472 [0.456, 0.487] |
+| Resolution accuracy, proposed | 0.851 [0.775, 0.895] | 0.718 [0.580, 0.834] | n/a |
+| Resolution accuracy, after routing (threshold 1.0) | 0.091 | 0.091 | n/a |
+| R_w (always-EXCEPTION = 0.667) | 0.740 [0.708, 0.769] | 0.779 [0.733, 0.822] | 0.398 |
+| Flag precision / F1 | 0.912 / 0.829 | 0.672 / 0.709 | 0.785 / 0.524 |
+| Escalation rate (threshold 1.0) | 1.000 | 1.000 | n/a |
+| Accuracy of non-escalated (threshold 1.0) | n/a (none kept) | n/a | n/a |
+| Threshold off (description only): escalated for doubt / accuracy of the rest | 2.1% / 0.822 | 1.8% / 0.651 | n/a |
+| Cost per case | $0.0122 | $0.0153 | $0 |
+| Latency per case (6 parallel workers) | 9.5 s [8.6, 10.7] | 10.9 s [10.1, 12.1] | n/a |
+
+Paired, skill minus no skill: verdict +0.144 [+0.035, +0.279], type +0.151 [+0.044, +0.284],
+R_w -0.038 [-0.069, -0.007]. The bot's R_w interval has zero width because it scores all 800 and gives
+the same answer for every case of a type (it flags AMOUNT, FX, MISSING; passes the rest).
+
+**What the skill does.** DUPLICATE 0/14 -> 10/14 and MATCH 10/15 -> 14/15 (fewer false flags, so
+precision 0.67 -> 0.91). But it also costs: COUNTERPARTY_MISMATCH caught 5/14 -> 0/14 (without the skill
+5 were flagged as FIELD_CORRUPTION, which still counts for a 0.9-weight type) and FIELD_CORRUPTION 7/14
+-> 2/14. The skill's "CP + same number = normal settlement" signal is silent in Python terms (no
+suggested type, so the D24 counterexample tests passed), but the agent reads "normal" as "MATCH".
+Held-out tests checked what the skill *says*, not how it moves the agent. Both configs miss all 14
+PARTIAL_MATCH and all 14 COUNTERPARTY_MISMATCH with the skill (the ReconEval card notes PARTIAL_MATCH is
+an unstated abbreviation rule).
+
+**Judge** (`gpt-5.6-terra`, blinded: no config, model, or labels; 10 per config, shuffled, ids J-01..J-20):
+skill 5 supported / 4 partly / 1 not supported; no skill 5 / 5 / 0. Most "partly" grades are
+absence claims ("no duplicate found in history") that cited rows cannot show, and claims resting on
+the skill's convention, which the judge does not see. Human agreement: **pending**; the blind sheet is
+`output/stage_d/judge_handgrade.csv` (fill the grade column, rerun `report`).
+
+**Cost.** $5.49 estimated in total: calibration $1.32, EVAL $4.11, judge $0.06. Single run per
+configuration; the ReconEval card warns single-run margins below ~0.08 R_w are noise, and the R_w
+difference here (-0.038) is below that.

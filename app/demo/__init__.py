@@ -143,7 +143,38 @@ def learning_data():
               "evidence": [f"{x['bank_id']}: {x['signal']}" for e in now.get(i, {}).get("skill_evidence", [])
                            for x in e["rows"] if x["bank_id"] in now[i]["answer"]["matched_bank_ids"]]}
              for i in ("L-004", "L-008") if i in before]
-    return {"skills": skills, "pairs": pairs}
+    return {"skills": skills, "pairs": pairs, "stage_d": stage_d_rows()}
+
+
+STAGE_D = Path("data/stage_d/summary.json")
+STAGE_D_ROWS = [("Verdict accuracy", "verdict_accuracy"), ("Exception-type accuracy", "type_accuracy"),
+                ("Resolution accuracy (after routing)", "resolution_accuracy_final"),
+                ("Severity-weighted recall R_w", "r_w"), ("Escalated: unsure, sent to a person", "uncertain_escalation_rate"),
+                ("Accuracy of items not escalated", "accuracy_not_escalated"),
+                ("Cost per case", "cost_usd_per_case"), ("Latency per case (s)", "latency_s_per_case")]
+BOT_ROWS = {"verdict_accuracy", "type_accuracy", "r_w"}
+
+
+def stage_d_rows():
+    """The Stage D results table (D28), from the committed summary; None if Stage D has not run."""
+    s = read_json(STAGE_D)
+    if not s:
+        return None
+
+    def cell(c, key):
+        if not c or c[key]["value"] is None:
+            return "n/a"
+        v, ci = c[key]["value"], c[key]["ci"]
+        if key == "cost_usd_per_case":
+            return f"${v:.4f}"
+        if key == "latency_s_per_case":
+            return f"{v:.1f} [{ci[0]:.1f}, {ci[1]:.1f}]"
+        return f"{v:.3f} [{ci[0]:.2f}, {ci[1]:.2f}]"
+    rows = [{"label": label, "skills": cell(s["configs"]["skills"], k), "none": cell(s["configs"]["no_skills"], k),
+             "bot": cell(s["bot"], k) if k in BOT_ROWS else "n/a"} for label, k in STAGE_D_ROWS]
+    judged = {c: ", ".join(f"{n} {g.replace('_', ' ')}" for g, n in sorted(s["judge"]["grades"][c].items())) or "none"
+              for c in ("skills", "no_skills")}
+    return {"rows": rows, "s": s, "judged": judged}
 
 
 # ---- what each run button does ---------------------------------------------------------

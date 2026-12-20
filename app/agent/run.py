@@ -26,7 +26,7 @@ def load_statuses(path):
 
 
 def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, ids=None,
-                    active_skills=()):
+                    active_skills=(), threshold=config.ESCALATION_THRESHOLD):
     ledger = read_rows(ledger_csv, LEDGER_COLUMNS)
     bank = read_rows(bank_csv, BANK_COLUMNS)
     statuses = load_statuses(bot_results)
@@ -39,7 +39,7 @@ def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, i
         start = time.monotonic()
         inv = Investigation(provider, target, status, path, tables, config.BUDGET[status],
                             {"max_rows": config.MAX_ROWS, "seconds": config.QUERY_SECONDS},
-                            config.ESCALATION_THRESHOLD,
+                            threshold,
                             skills=applicable(active_skills, target, path))
         result = inv.run()
         yield {"ledger_id": target["id"], "rpa_status": status, "snapshot": str(path),

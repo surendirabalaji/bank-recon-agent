@@ -19,6 +19,7 @@ app/
               pages: /review (queue), /item/<id> (approve/reject), /audit (log)
   demo/       guided 5-step home page at / (replay a saved run or run live)
   agent/      investigator agent (OpenAI Responses API, SQL snapshot per item)
+  stage_d/    Stage D evaluation: calibration (TRAIN), EVAL scoring, bot baseline, judge
   skills/     Stage C: learn skills from simulated-reviewer corrections (TRAIN)
   db.py       append-only SQLite audit log (stdlib sqlite3)
 bot/          Robot Framework bot (reconcile.robot + README)
@@ -72,6 +73,8 @@ python -m app.skills draft reference-convention [--reuse-corrections]   # Stage 
                           # investigator -> simulated reviewer -> skill writer -> held-out tests
 python -m app.skills show reference-convention     # newest version, SQL, and test results
 python -m app.skills approve|reject reference-convention N --by NAME [--reason ...]   # user only
+python -m app.stage_d calibrate|eval|bot|judge|report [--cap 6]   # Stage D (D28): TRAIN calibration,
+                          # EVAL with/without skills, rules-only bot, blinded judge; results in data/stage_d/
 python -m app.review import  # bot results + agent suggestions -> output/audit.db (safe to rerun)
 python -m app.review         # home page (/), review queue (/review), audit log (/audit) on :5002
 ```

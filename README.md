@@ -27,7 +27,7 @@ All commands are in `CLAUDE.md`; the reasons behind each choice are in `DECISION
 | A | Investigator: one read-only SQL tool, Python-checked evidence and arithmetic | `python -m app.agent.run`, `python -m app.agent.report` |
 | B | Review screen + append-only audit log | `python -m app.review import`, `python -m app.review` |
 | C | Skills learned from reviewer corrections | `python -m app.skills draft reference-convention` |
-| D | Pilot, calibration, evaluation | planned |
+| D | Calibration (TRAIN) and evaluation (EVAL), see D28 | `python -m app.stage_d calibrate`, then `eval`, `bot`, `judge`, `report` |
 
 ## Where the Stage C corrections come from
 

@@ -83,3 +83,8 @@ def test_start_over_clears_results(client, tmp_path):
 
 def test_review_queue_still_never_reads_the_answer_key():
     assert all("answer_key" not in p.read_text() for p in Path("app/review").glob("*.py"))
+
+
+def test_learning_step_shows_the_stage_d_table(client):
+    html = client.get("/?step=learning").get_data(as_text=True)
+    assert "Rules-only bot" in html and "Severity-weighted recall R_w" in html and "0.667" in html
