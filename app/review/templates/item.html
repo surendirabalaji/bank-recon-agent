@@ -15,7 +15,22 @@
       {% if a.escalation_reason %}<br><span class="muted" id="escalation">escalated by Python: {{ a.escalation_reason }}</span>{% endif %}</div>
     {% if a.proposed_resolution is defined %}<div><label>Agent's proposed resolution</label>{{ a.proposed_resolution or '-' }}</div>{% endif %}
     <div><label>Matched bank rows</label>{% for b in a.matched_bank_ids %}<a href="{{ url_for('records', ledger_id=state.ledger_id) }}#row-{{ b }}">{{ b }}</a>{{ ', ' if not loop.last }}{% else %}-{% endfor %}</div>
-    <div><label>Confidence</label>{{ '%.2f'|format(a.confidence) }}</div>
+  </div>
+  <div id="routing-score">
+    <h2>Routing score (Python)</h2>
+    {% if a.score is defined %}
+    <p><strong>{{ '%.2f'|format(a.score) }}</strong>
+      {% if threshold is not none %}&middot; threshold {{ threshold }}:
+        {% if a.score < threshold %}<span class="tag escalate">below, sent to a person</span>{% else %}at or above, no doubt escalation{% endif %}{% endif %}
+      &middot; the average of four checks Python makes, each 0 to 1:</p>
+    {% if s.score_parts %}
+    <table><tr><th>Check</th><th>Value</th><th>What it means</th></tr>
+      {% for key, label, meaning in score_parts %}<tr><td>{{ label }}</td><td class="num">{{ '%.3g'|format(s.score_parts[key]) }}</td>
+        <td class="muted">{{ meaning }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">The four parts were not recorded for this suggestion.</p>{% endif %}
+    {% else %}<p class="muted">No routing score: this suggestion was recorded before Python routing (D29).</p>{% endif %}
+    <p class="muted" id="model-confidence"><small>Model's own confidence: {{ '%.2f'|format(a.confidence) }} (recorded only; it does not route anything).</small></p>
   </div>
   <h2>Reason</h2>
   <p id="reason">{{ a.reason }}</p>

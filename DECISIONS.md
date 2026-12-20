@@ -764,3 +764,10 @@ results are otherwise identical to b18c2b1.
 - Conclusion: the judge is not yet a reliable stand-in for a human grader. Listed in the README as a limitation
   (bank-code blind spot), with future work: have the investigator and the judge compare the description's
   bank code with the account, then re-measure agreement.
+
+## D33: Review item page leads with the routing score (2026-12-20)
+
+The item page (`/item/<id>`) now shows Python's routing score, the threshold and whether the item fell below it,
+and the four parts (validation, skill agreement, query coverage, sum check), each with a one-line meaning.
+The model's own confidence is a small secondary line marked "recorded only; it does not route anything".
+`import` now keeps `score_parts` in the audit event. Suggestions recorded before D29 say they have no score.

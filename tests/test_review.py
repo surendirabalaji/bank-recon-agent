@@ -181,3 +181,31 @@ def test_skill_evidence_and_conflicts_are_shown(tmp_path):
 def test_review_code_never_reads_the_answer_key():
     for path in [*Path("app/review").glob("*.py"), Path("app/db.py")]:
         assert "answer_key" not in path.read_text(), path
+
+
+def test_item_page_shows_the_routing_score_with_its_parts_and_confidence_only_as_a_side_note(tmp_path):
+    # #7 / D29: Python's routing score decides escalation, so the page leads with it and its four
+    # parts; the model's own confidence is a small secondary line.
+    snap = write_snapshot(tmp_path / "L-1.sqlite", {"ledger": [LEDGER], "bank": [BANK], "ledger_history": []})
+    scored = agent_result(snap, resolution="escalate")
+    scored["answer"] |= {"score": 0.8125, "confidence": 0.99, "escalation_reason": "below_threshold"}
+    scored["score_parts"] = {"validation": 1.0, "skill_agreement": 1.0, "query_coverage": 0.25, "sum_check": 1.0}
+    (tmp_path / "bot.json").write_text("[]")
+    (tmp_path / "agent.json").write_text(json.dumps([scored]))
+    app = create_app({"TESTING": True, "REVIEW_DB": str(tmp_path / "audit.db")})
+    import_results(db.connect(app.config["REVIEW_DB"]), tmp_path / "bot.json", tmp_path / "agent.json")
+    html = app.test_client().get("/item/L-1").get_data(as_text=True)
+
+    section = html[html.index('id="routing-score"'):html.index('id="model-confidence"')]
+    assert "<strong>0.81</strong>" in section and "below, sent to a person" in section
+    for label, value in [("Validation", "1"), ("Skill agreement", "1"), ("Query coverage", "0.25"), ("Sum check", "1")]:
+        assert re.search(rf"<td>{label}</td><td class=\"num\">{re.escape(value)}</td>", section), label
+    confidence = html[html.index('id="model-confidence"'):]
+    assert "<small>Model's own confidence: 0.99 (recorded only" in confidence
+    assert "<label>Confidence</label>" not in html  # no longer a headline field
+
+
+def test_item_page_without_a_score_says_so(setup):
+    html = setup[0].test_client().get("/item/L-1").get_data(as_text=True)
+    assert "No routing score: this suggestion was recorded before Python routing" in html
+    assert "Model's own confidence: 0.80" in html
