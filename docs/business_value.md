@@ -21,17 +21,20 @@ already automated. The agent's own saving is the investigation a person would ot
 the queries, the arithmetic, and the written reason with cited rows. That time was **not measured**, so no
 figure is claimed for it.
 
-## 2. Auto-resolved vs sent to a person (current routing: score threshold 0.8438, skill v3)
+## 2. Auto-resolved vs sent to a person (current routing: D34 field-feature score, cut-off 0.8689, skill v3)
 
 | Population | Auto-resolved | Sent to a person |
 |---|---|---|
-| ReconEval EVAL mix (follow-up D29, skill v2 + score routing) | **5.5%** [3.7, 7.2] | **94.5%**: 81.9% unsure + 12.6% by policy (AMOUNT_MISMATCH) |
-| Demo, 13 items (D31, skill v3) | 7 of 13 | 6 of 13: 5 short checks + 1 policy |
+| ReconEval EVAL mix (follow-up D34, skill v2 + D34 score) | **73.7%**, of which 96.8% right | **26.3%**: 12.6% by policy (AMOUNT_MISMATCH), 11.6% below the score cut-off, 2.1% skill conflict or no valid answer |
+| Same, under the earlier D29 routing (cut-off 0.8438) | 5.5% | 94.5% |
+| Demo, 13 items (D31 recording, re-routed with D34) | 12 of 13 | 1 of 13: L-005 by policy |
 
-Why so few: 76% of EVAL items are bot-Verified and get a 2-query short check, and every short check goes to
-a person (accepted for now, D30). The auto-resolved slice was right **81% [57, 100]** of the time
-(follow-up), below the 95% target. **Today the agent prepares each case for a person; it does not yet take
-items off their desk.**
+What changed: under D29 every 2-query short check (76% of EVAL items are bot-Verified) went to a person.
+The D34 score instead checks the answer against the fields (date, payee, bank code, reference, currency,
+amount); a short check that agrees with them is let through. The 90% target was chosen because 95% did not
+hold in TRAIN cross-validation (D34). These EVAL numbers are a follow-up check after EVAL was seen, not
+official results. **Known gap:** value-date mismatches with the same date in both rows look clean to every
+check; they are the wrong answers that get through.
 
 ## 3. Cost per 1,000 items
 
@@ -55,8 +58,9 @@ Rates per 1,000 items at the EVAL mix (official D28 unless marked):
   counterparty mismatches (0/14 with skill v2; 5/14 with no skill).
 - Skill v3 (follow-up, indicative): counterparty flagged **9 of 13**. If that held, about **85 of the 99**
   would be caught.
-- Under current routing, every bot-Verified item also goes to a person, so none of these is auto-cleared.
-  But the person sees the agent's suggestion, and a wrong "MATCH" suggestion can mislead them.
+- Under current routing (D34), a counterparty or beneficiary mismatch the agent calls MATCH disagrees with the
+  fields (payee or bank code), so it goes to a person: 0 of 28 such EVAL cases were auto-cleared wrongly
+  (follow-up). The person still sees the agent's suggestion, and a wrong "MATCH" suggestion can mislead them.
 
 ## 5. What production would need
 

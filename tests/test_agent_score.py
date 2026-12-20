@@ -1,4 +1,4 @@
-"""Python routing score (app/agent/score.py, D29/D33): each part, both versions, and that it ignores model confidence."""
+"""Python routing score (app/agent/score.py, D29/D34): each part, both versions, and that it ignores model confidence."""
 
 import math
 
@@ -53,7 +53,7 @@ def test_score_parts_and_d29_average():
     assert routing_score(ans(reason="validation_failed", ids=()), 1, [], 8, TARGET, SAME)["parts"]["validation"] == 0.0
 
 
-def test_d33_score_is_a_logistic_of_field_agreement_and_process():
+def test_d34_score_is_a_logistic_of_field_agreement_and_process():
     agree = routing_score(ans("MATCH"), 0, [], 2, TARGET, SAME, WEIGHTS)
     differ = routing_score(ans("MATCH"), 0, [], 2, TARGET, LESS, WEIGHTS)  # MATCH, but the amounts differ
     assert differ["parts"]["field_agreement"] == 0.0
@@ -70,3 +70,20 @@ def test_score_does_not_read_model_confidence():
         a = routing_score(ans("MATCH", confidence=0.01), 0, [], 4, TARGET, SAME, weights)
         b = routing_score(ans("MATCH", confidence=0.99), 0, [], 4, TARGET, SAME, weights)
         assert a == b
+
+
+def test_reroute_restores_policy_and_skill_reasons_hidden_by_an_old_threshold():
+    # D34: the D28 EVAL runs were recorded with a confidence threshold that wrote below_threshold over
+    # the policy reason. reroute() redoes Python's routing on the saved answer, before any score cut-off.
+    from app.agent.policy import load_policy
+    from app.agent.validate import reroute
+
+    policy = load_policy()
+    saved = {"verdict": "EXCEPTION", "exception_type": "AMOUNT_MISMATCH", "missing_evidence": [],
+             "resolution": "escalate", "proposed_resolution": "escalate", "escalation_reason": "below_threshold"}
+    assert reroute(saved, policy)["escalation_reason"] == "policy"
+    match = saved | {"verdict": "MATCH", "exception_type": None, "proposed_resolution": "auto-adjust"}
+    assert reroute(match, policy)[("escalation_reason")] is None
+    assert reroute(match, policy, ["conflict"])["escalation_reason"] == "skill_conflict"
+    failed = saved | {"escalation_reason": "validation_failed"}
+    assert reroute(failed, policy) == failed

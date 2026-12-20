@@ -152,7 +152,7 @@ def learning_data():
 
 
 STAGE_D = Path("data/stage_d/summary.json")
-ROUTING_D33 = Path("data/stage_d/routing_d33.json")  # D33 routing score, TRAIN + follow-up EVAL
+ROUTING_D34 = Path("data/stage_d/routing_d34.json")  # D34 routing score, TRAIN + follow-up EVAL
 STAGE_D_ROWS = [("Verdict accuracy", "verdict_accuracy"), ("Exception-type accuracy", "type_accuracy"),
                 ("Resolution accuracy (after routing)", "resolution_accuracy_final"),
                 ("Severity-weighted recall R_w", "r_w"), ("Escalated: unsure, sent to a person", "uncertain_escalation_rate"),
@@ -180,7 +180,7 @@ def stage_d_rows():
              "bot": cell(s["bot"], k) if k in BOT_ROWS else "n/a"} for label, k in STAGE_D_ROWS]
     judged = {c: ", ".join(f"{n} {g.replace('_', ' ')}" for g, n in sorted(s["judge"]["grades"][c].items())) or "none"
               for c in ("skills", "no_skills")}
-    return {"rows": rows, "s": s, "judged": judged, "d33": read_json(ROUTING_D33)}
+    return {"rows": rows, "s": s, "judged": judged, "d34": read_json(ROUTING_D34)}
 
 
 # ---- what each run button does ---------------------------------------------------------

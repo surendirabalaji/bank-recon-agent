@@ -22,8 +22,8 @@
     <p><strong>{{ '%.2f'|format(a.score) }}</strong>
       {% if threshold is not none %}&middot; threshold {{ threshold }}:
         {% if a.score < threshold %}<span class="tag escalate">below, sent to a person</span>{% else %}at or above, no doubt escalation{% endif %}{% endif %}
-      {% if s.score_version == 'd33' %}&middot; Python's estimated chance that the answer is right, from field agreement
-        and the average of the other four checks (weights fitted on TRAIN, D33):</p>
+      {% if s.score_version == 'd34' %}&middot; Python's estimated chance that the answer is right, from field agreement
+        and the average of the other four checks (weights fitted on TRAIN, D34):</p>
       {% else %}&middot; the average of four checks Python makes, each 0 to 1 (D29 score):</p>{% endif %}
     {% if s.score_parts %}
     <table><tr><th>Check</th><th>Value</th><th>What it means</th></tr>

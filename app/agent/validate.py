@@ -203,3 +203,12 @@ def route(public, policy, skill_conflicts=()):
         reason = None
     return public | {"resolution": "escalate" if reason else proposed,
                      "proposed_resolution": proposed, "escalation_reason": reason}
+
+
+def reroute(answer, policy, skill_conflicts=()):
+    """route() redone on a saved answer, before any score threshold (D34). Saved runs may carry an old
+    threshold's below_threshold in place of policy / skill-conflict reasons; this restores them.
+    A Python fallback answer (validation_failed) stays as it is."""
+    if answer["escalation_reason"] == "validation_failed":
+        return answer
+    return route(answer, policy, skill_conflicts)

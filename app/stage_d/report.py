@@ -29,7 +29,7 @@ def snapshot_rows(path, ledger_id="L-1"):
 
 def record_score(r, weights=None):
     """Recompute a saved run's routing score from its own snapshot (Python only, no model call).
-    weights None = the D29 score (the D29 sections below always use it); D33 passes fitted weights."""
+    weights None = the D29 score (the D29 sections below always use it); D34 passes fitted weights."""
     from app.agent.score import routing_score
 
     target, bank = snapshot_rows(r["snapshot"])

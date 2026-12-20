@@ -1,4 +1,4 @@
-"""D33: fit and report the field-feature routing score on saved runs. No model calls.
+"""D34: fit and report the field-feature routing score on saved runs. No model calls.
 
   fit        three numbers (intercept, field agreement, process) by L2-regularised logistic regression
              on the 100 saved TRAIN calibration runs: does the answer have the right verdict and type?
@@ -13,13 +13,17 @@ Expected answers are only read in this module and in report.py, never by the age
 
 import math
 
+from app.agent.policy import load_policy
+from app.agent.validate import reroute
 from app.stage_d.metrics import calibrate, predicted_type, true_type
 from app.stage_d.report import snapshot_rows
 
 LAMBDA = 1.0          # L2 penalty on the two weights (not the intercept); fixed before fitting
 TARGETS = (0.95, 0.90)
+DEPLOYED = "0.9"      # D34: 95% did not hold in TRAIN cross-validation (88.5%), 90% did (93.2%)
 DANGEROUS = {"COUNTERPARTY_MISMATCH", "BENEFICIARY_MISMATCH"}  # money may go to the wrong party
 FOLDS = 5
+POLICY = load_policy()
 
 
 def scored(r):
@@ -28,9 +32,9 @@ def scored(r):
 
     target, bank = snapshot_rows(r["snapshot"])
     s = routing_score(r["answer"], r["retries"], r["skill_conflicts"], r["queries_used"], target, bank, None)
-    a = r["answer"]
-    if a["escalation_reason"] == "below_threshold":  # undo whatever threshold the run was recorded with
-        a = a | {"escalation_reason": None, "resolution": a["proposed_resolution"]}
+    # redo Python's routing without any threshold (the D28 runs' confidence threshold had replaced
+    # policy / skill-conflict reasons with below_threshold)
+    a = reroute(r["answer"], POLICY, r["skill_conflicts"])
     return {"task_id": r["task_id"], "config": r["config"], "parts": s["parts"], "fields": s["fields"],
             "d29_score": s["score"], "answer": a, "verified": r["rpa_status"] == "Verified",
             "true_type": true_type(r["expected"]), "right": predicted_type(a) == true_type(r["expected"])}
@@ -73,7 +77,7 @@ def escalated(row, weights, threshold):
 
 
 def outcome(rows, weights, threshold):
-    """The numbers D33 reports for one score + cut-off on one set of runs (plain counts)."""
+    """The numbers D34 reports for one score + cut-off on one set of runs (plain counts)."""
     esc = [escalated(r, weights, threshold) for r in rows]
     kept = [r for r, e in zip(rows, esc) if not e]
     verified = [e for r, e in zip(rows, esc) if r["verified"]]
@@ -123,13 +127,13 @@ def weighted(rows, weights, threshold, eval_counts):
 
 
 def build(calibration_runs, eval_runs, eval_counts, d29_threshold):
-    """Everything D33 records: fitted weights, cut-offs, cross-validation, TRAIN and EVAL outcomes."""
+    """Everything D34 records: fitted weights, cut-offs, cross-validation, TRAIN and EVAL outcomes."""
     train = [scored(r) for r in calibration_runs]
     weights = fit(train)
     found = cutoffs(train, weights)
-    deployed = found["0.95"]["threshold"] if found["0.95"] else None
-    configs = {"d33_95": (weights, deployed),
-               "d33_90": (weights, found["0.9"]["threshold"] if found["0.9"] else None),
+    deployed = found[DEPLOYED]["threshold"] if found[DEPLOYED] else None
+    configs = {"d34_90": (weights, found["0.9"]["threshold"] if found["0.9"] else None),
+               "d34_95": (weights, found["0.95"]["threshold"] if found["0.95"] else None),
                "d29": (None, d29_threshold)}
     by_task = {}
     for r in eval_runs:
@@ -137,8 +141,8 @@ def build(calibration_runs, eval_runs, eval_counts, d29_threshold):
     paired = {t: v for t, v in by_task.items() if len(v) == 2}  # same paired set as D28 / D29
     evals = {c: [scored(v[c]) for v in paired.values()] for c in ("skills", "no_skills")}
     return {
-        "decision": "D33", "model_calls": 0, "lambda": LAMBDA, "weights": weights,
-        "threshold": deployed, "deployed_target": 0.95, "cutoffs": found,
+        "decision": "D34", "model_calls": 0, "lambda": LAMBDA, "weights": weights,
+        "threshold": deployed, "deployed_target": float(DEPLOYED), "cutoffs": found,
         "train": {"source": "100 saved TRAIN calibration runs (D28), skill v2",
                   "field_agreement_vs_right": {f"agree={int(a)} right={int(k)}": sum(
                       r["parts"]["field_agreement"] == a and r["right"] == k for r in train)
@@ -154,7 +158,7 @@ def build(calibration_runs, eval_runs, eval_counts, d29_threshold):
     }
 
 
-NAMES = {"d33_95": "D33 score, 95% cut-off (deployed)", "d33_90": "D33 score, 90% cut-off",
+NAMES = {"d34_90": "D34 score, 90% cut-off (deployed)", "d34_95": "D34 score, 95% cut-off",
          "d29": "D29 score (fallback)"}
 
 
@@ -177,7 +181,7 @@ def table(outcomes):
 def markdown(d):
     w = d["weights"]
     lines = [f"Weights (TRAIN, lambda {d['lambda']}): intercept {w['intercept']}, field agreement "
-             f"{w['field_agreement']}, process {w['process']}. Deployed cut-off {d['threshold']} (95% target).",
+             f"{w['field_agreement']}, process {w['process']}. Deployed cut-off {d['threshold']} ({pct(d['deployed_target'])} target).",
              f"Field agreement vs right on TRAIN: {d['train']['field_agreement_vs_right']}", "",
              "TRAIN (100 runs):", *table(d["train"]["outcomes"]), "",
              "TRAIN 5-fold cross-validation (held-out routing): " + "; ".join(

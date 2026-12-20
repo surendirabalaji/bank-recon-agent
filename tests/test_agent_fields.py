@@ -1,4 +1,4 @@
-"""Field features for the D33 routing score (app/agent/fields.py). Synthetic rows in the dataset's format."""
+"""Field features for the D34 routing score (app/agent/fields.py). Synthetic rows in the dataset's format."""
 
 from app.agent.fields import features, field_agreement, matched_row, pointed_types
 

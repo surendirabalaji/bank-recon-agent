@@ -1,11 +1,11 @@
 {
-  "decision": "D33",
+  "decision": "D34",
   "fitted_on": "100 saved TRAIN calibration runs (D28), skill v2",
-  "target": 0.95,
+  "target": 0.9,
   "weights": {
     "intercept": -2.0021,
     "field_agreement": 3.8446,
     "process": 0.1123
   },
-  "threshold": 0.8741
+  "threshold": 0.8689
 }

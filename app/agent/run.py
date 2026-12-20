@@ -50,9 +50,12 @@ def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, i
 
 def rescore(results, ledger_csv, bank_csv, threshold=config.ESCALATION_THRESHOLD):
     """Recompute Python's routing score (config.ROUTING) on saved answers. The model's answers are not
-    changed and no model is called; only the score, its parts, and below_threshold routing are redone."""
+    changed and no model is called; Python's routing (policy, skill conflicts, score threshold) is redone."""
+    from app.agent.policy import load_policy
     from app.agent.score import routing_score
+    from app.agent.validate import reroute
 
+    policy = load_policy()
     ledger = read_rows(ledger_csv, LEDGER_COLUMNS)
     bank = read_rows(bank_csv, BANK_COLUMNS)
     out = []
@@ -60,9 +63,7 @@ def rescore(results, ledger_csv, bank_csv, threshold=config.ESCALATION_THRESHOLD
         for r in results:
             target = next(t for t in ledger if t["id"] == r["ledger_id"])
             tables = build_snapshot(target, ledger, bank, Path(tmp) / f"{target['id']}.sqlite", config.WINDOW_DAYS)
-            a = r["answer"]
-            if a["escalation_reason"] == "below_threshold":  # undo the old score's routing first
-                a = a | {"escalation_reason": None, "resolution": a["proposed_resolution"]}
+            a = reroute(r["answer"], policy, r["skill_conflicts"])  # routing redone, no threshold yet
             s = routing_score(a, len(r["validation_notes"]), r["skill_conflicts"], r["queries_used"],
                               target, tables["bank"])
             a = a | {"score": s["score"]}

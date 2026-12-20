@@ -131,7 +131,7 @@ class Investigation:
                 result = {"answer": escalation(["a valid answer: " + e for e in errors]),
                           "amount_checks": [], "raw_reason": None, "skill_conflicts": []}
 
-        # D29/D33: Python's routing score, not the model's confidence, decides below_threshold.
+        # D29/D34: Python's routing score, not the model's confidence, decides below_threshold.
         scored = routing_score(result["answer"], len(notes), result["skill_conflicts"], self.queries_used,
                                self.target, self.tables["bank"])
         answer = result["answer"] | {"score": scored["score"]}

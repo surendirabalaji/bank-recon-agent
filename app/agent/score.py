@@ -1,4 +1,4 @@
-"""Python-computed routing score (DECISIONS.md D29, redesigned in D33). Replaces the model's
+"""Python-computed routing score (DECISIONS.md D29, redesigned in D34). Replaces the model's
 self-reported confidence for escalation; the model's confidence is still recorded and shown, but no
 longer routes anything.
 
@@ -10,13 +10,13 @@ Five parts, each 0..1:
                   agrees with the answer: MATCH and non-amount types need equal amounts in one
                   currency; AMOUNT_MISMATCH / FX / fee types need a difference; MISSING_MESSAGE
                   needs no matched rows. 1 = agrees, 0 = does not.
-  field_agreement (D33) Python compares date, payee, bank code, reference, currency and amount of the
+  field_agreement (D34) Python compares date, payee, bank code, reference, currency and amount of the
                   matched bank row with the ledger row (app/agent/fields.py); 1 = the answer's type
                   explains exactly the differences found, 0 = it does not.
 
 Two versions (config.ROUTING_SCORE):
   d29  the average of the first four parts (the old score; kept as a fallback)
-  d33  1 / (1 + exp(-(b0 + b1 * field_agreement + b2 * process))), process = the d29 average.
+  d34  1 / (1 + exp(-(b0 + b1 * field_agreement + b2 * process))), process = the d29 average.
        Three numbers b0, b1, b2, fitted on the 100 saved TRAIN runs (python -m app.stage_d routing),
        so the score reads as an estimated chance that the answer is right.
 Everything it reads is already recorded per item, so it can be recomputed on saved runs.

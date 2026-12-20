@@ -7,7 +7,7 @@
   python -m app.stage_d bot                 rules-only bot on all 800 EVAL cases (no model, free)
   python -m app.stage_d judge --cap 6       blinded judge on 20 explanations
   python -m app.stage_d report              tables + data/stage_d/summary.json
-  python -m app.stage_d routing             D33: fit the field-feature routing score on the saved TRAIN
+  python -m app.stage_d routing             D34: fit the field-feature routing score on the saved TRAIN
                                             runs, report TRAIN + saved EVAL runs (no model calls)
 
 The investigator only sees each case's ledger.csv / bank.csv / bot.json (written by
@@ -240,7 +240,7 @@ def calibrate_score_cmd(args):
 
 
 def routing_cmd(args):
-    """D33: fit the field-feature score and its cut-offs on the saved TRAIN runs, report TRAIN and the
+    """D34: fit the field-feature score and its cut-offs on the saved TRAIN runs, report TRAIN and the
     saved EVAL runs, and write the deployed weights to app/agent/routing_score.json. No model calls."""
     from app.stage_d import routing
 
@@ -248,12 +248,12 @@ def routing_cmd(args):
     d = routing.build(read_jsonl(OUT / "calibration.jsonl"), read_jsonl(OUT / "eval.jsonl"), eval_counts,
                       config.D29_ROUTING["threshold"])
     SAVE.mkdir(parents=True, exist_ok=True)
-    (SAVE / "routing_d33.json").write_text(json.dumps(d, indent=2) + "\n")
-    deployed = {"decision": "D33", "fitted_on": d["train"]["source"], "target": d["deployed_target"],
+    (SAVE / "routing_d34.json").write_text(json.dumps(d, indent=2) + "\n")
+    deployed = {"decision": "D34", "fitted_on": d["train"]["source"], "target": d["deployed_target"],
                 "weights": d["weights"], "threshold": d["threshold"]}
     config.ROUTING_PATH.write_text(json.dumps(deployed, indent=2) + "\n")
     print(routing.markdown(d))
-    print(f"\nWrote {SAVE / 'routing_d33.json'} and {config.ROUTING_PATH}")
+    print(f"\nWrote {SAVE / 'routing_d34.json'} and {config.ROUTING_PATH}")
 
 
 def load_skill(name, version):

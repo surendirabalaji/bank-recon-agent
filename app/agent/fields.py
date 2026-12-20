@@ -1,4 +1,4 @@
-"""Field features for the routing score (DECISIONS.md D33). Python only, no model calls.
+"""Field features for the routing score (DECISIONS.md D34). Python only, no model calls.
 
 Compares the ledger row with the bank row the answer matched, field by field, and says which
 exception types those differences point to. The score then asks one question: does the agent's

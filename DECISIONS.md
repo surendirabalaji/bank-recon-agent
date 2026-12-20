@@ -706,7 +706,7 @@ User decisions:
 - **Skill v3 approved and active** (`reference-convention` v3, approved by Suren). It replaces v2 for live
   runs. The saved demo run (`data/saved_run/`) was recorded with v2 and is replayed unchanged.
 - **Threshold kept** at 0.8438 on the D29 routing score. **Escalating every 2-query short check to a person
-  is accepted for now.**
+  is accepted for now.** (Superseded by D34: the D34 score at its 90% cut-off, 0.8689.)
 - **Official results stay D28, commit b18c2b1.** D29's EVAL numbers are labelled "follow-up check after
   seeing EVAL" in DECISIONS, the report (`data/stage_d/summary.json` -> `d29.label`), and the demo panel.
   The D28 numbers in `summary.json` are unchanged from b18c2b1 (checked field by field).
@@ -765,18 +765,16 @@ results are otherwise identical to b18c2b1.
   (bank-code blind spot), with future work: have the investigator and the judge compare the description's
   bank code with the account, then re-measure agreement.
 
-## D33: Routing score: item page, then field features (2026-12-20)
-
-### Part 1: review item page leads with the routing score
+## D33: Review item page leads with the routing score (2026-12-20)
 
 The item page (`/item/<id>`) now shows Python's routing score, the threshold and whether the item fell below it,
 and the four parts (validation, skill agreement, query coverage, sum check), each with a one-line meaning.
 The model's own confidence is a small secondary line marked "recorded only; it does not route anything".
 `import` now keeps `score_parts` in the audit event. Suggestions recorded before D29 say they have no score.
 
-### Part 2: routing score redesigned with field features (no model calls)
+## D34: Routing score with field features, deployed at the 90% cut-off (2026-12-20)
 
-**Why:** the D29 score could only see how the agent worked (validation, skills, queries, sums), not
+**Why a new score:** the D29 score could only see how the agent worked (validation, skills, queries, sums), not
 what the data shows. D32 found the bank-code blind spot: COUNTERPARTY_MISMATCH answered MATCH with
 nothing in the score to catch it.
 
@@ -802,44 +800,55 @@ explained, so it was dropped. With b2 that small, the score is almost entirely "
 the fields"; process only orders answers within each group.
 
 **Cut-offs** (TRAIN, lowest score with at least the target share of right answers among those not already
-escalated for another reason): **95% -> 0.8741 (deployed)**, 90% -> 0.8689. Unlike D29, policy escalations
-are left out of the calibration pool, because the cut-off never decides them. The deployment rule (95%, as
-in D28/D29) was fixed before the EVAL numbers were computed.
+escalated for another reason): 95% -> 0.8741, **90% -> 0.8689 (deployed)**. Unlike D29, policy escalations
+are left out of the calibration pool, because the cut-off never decides them.
 
-**Results** (`python -m app.stage_d routing`, `data/stage_d/routing_d33.json`). Escalated = sent to a person
-for any reason; plain counts on the stratified samples; dangerous = COUNTERPARTY or BENEFICIARY let
-through wrong.
+**Decision (user): deploy the 90% cut-off, 0.8689. It supersedes D30's 95% target.** Reasons:
+- 95% was not reliable in TRAIN 5-fold cross-validation (fit and cut-off on 4/5, route the held-out 1/5):
+  23/26 kept answers right, **88.5%**. It rests on very small process-score differences between agreeing answers.
+- 90% held in the same cross-validation: 55/59 right, **93.2%**, the same as in-sample.
+- **0 dangerous misses** (COUNTERPARTY or BENEFICIARY mismatch let through wrong) on TRAIN, in cross-validation,
+  and on the EVAL follow-up: every one of them disagrees with the fields.
+- Honesty note: the cut-off was first deployed at 95% (the D28/D29 rule, fixed before EVAL was computed). The
+  switch to 90% was made after the EVAL follow-up numbers below had been seen; its stated reasons are TRAIN-only.
+
+**Results** (`python -m app.stage_d routing`, `data/stage_d/routing_d34.json`). Escalated = sent to a person
+for any reason; plain counts on the stratified samples; dangerous = COUNTERPARTY or BENEFICIARY let through wrong.
 
 | | Cut-off | Verified escalated | Escalated (all) | Right / wrong of not escalated | Dangerous slipped |
 |---|---|---|---|---|---|
-| TRAIN, D33 95% (deployed) | 0.8741 | 69/69 (100%) | 85/100 | 15/15, 0 wrong | 0 of 20 |
-| TRAIN, D33 90% | 0.8689 | 30/69 (43%) | 41/100 | 55/59 (93.2%), 4 wrong (6.8%) | 0 of 20 |
+| TRAIN, D34 90% (deployed) | 0.8689 | 30/69 (43%) | 41/100 | 55/59 (93.2%), 4 wrong (6.8%) | 0 of 20 |
+| TRAIN, D34 95% | 0.8741 | 69/69 (100%) | 85/100 | 15/15, 0 wrong | 0 of 20 |
 | TRAIN, D29 fallback | 0.8438 | 69/69 (100%) | 85/100 | 15/15, 0 wrong | 0 of 20 |
 
-TRAIN field agreement vs right: agree 70 (65 right), disagree 30 (all wrong). 5-fold cross-validation (fit
-and cut-off on 4/5, route the held-out 1/5): 95% target -> 23/26 kept right (88.5%); 90% target -> 55/59
-(93.2%); no dangerous case slipped. **The 95% target is not robust**: it rests on very small process-score
-differences between agreeing answers. The 90% cut-off holds out of sample.
+TRAIN field agreement vs right: agree 70 (65 right), disagree 30 (all wrong).
 
 **EVAL, follow-up check after seeing EVAL** (not official results; official = D28, commit b18c2b1). Same
 141 paired D28 cases, nothing fitted on them:
 
 | Config | Score | Verified escalated | Escalated (all) | Right / wrong of not escalated | Dangerous slipped | Weighted: escalated, right of rest |
 |---|---|---|---|---|---|---|
-| skill v2 | D33 95% | 98/98 (100%) | 110/141 | 30/31 (96.8%), 1 wrong | 0 of 28 | 81.9%, 80.7% |
-| skill v2 | D33 90% | 44/98 (44.9%) | 44/141 | 91/97 (93.8%), 6 wrong | 0 of 28 | 13.7%, 93.3% |
-| skill v2 | D29 | 98/98 (100%) | 110/141 | 30/31 (96.8%), 1 wrong | 0 of 28 | 81.9%, 80.7% |
-| no skill | D33 95% | 98/98 (100%) | 103/141 | 37/38 (97.4%), 1 wrong | 0 of 28 | 79.2%, 83.2% |
-| no skill | D33 90% | 59/98 (60.2%) | 59/141 | 78/82 (95.1%), 4 wrong | 0 of 28 | 31.2%, 92.9% |
-| no skill | D29 | 98/98 (100%) | 103/141 | 37/38 (97.4%), 1 wrong | 0 of 28 | 79.2%, 83.2% |
+| skill v2 | D34 90% (deployed) | 44/98 (44.9%) | 59/141 | 77/82 (93.9%), 5 wrong | 0 of 28 | 26.3%, 96.8% |
+| skill v2 | D34 95% | 98/98 (100%) | 125/141 | 16/16, 0 wrong | 0 of 28 | 94.5%, 100% |
+| skill v2 | D29 | 98/98 (100%) | 125/141 | 16/16, 0 wrong | 0 of 28 | 94.5%, 100% |
+| no skill | D34 90% (deployed) | 59/98 (60.2%) | 74/141 | 64/67 (95.5%), 3 wrong | 0 of 28 | 43.8%, 97.5% |
+| no skill | D34 95% | 98/98 (100%) | 118/141 | 23/23, 0 wrong | 0 of 28 | 91.8%, 100% |
+| no skill | D29 | 98/98 (100%) | 118/141 | 23/23, 0 wrong | 0 of 28 | 91.8%, 100% |
 
-- **At 95%, D33 escalates exactly the same items as D29** (checked item by item on TRAIN and EVAL). It changes
-  nothing for routing today; it adds the field check that explains each decision.
-- **At 90%**, the wrong answers let through are VALUE_DATE_MISMATCH called MATCH with identical dates in both
-  rows (no field can show them), plus one MATCH called AMOUNT_MISMATCH that every score lets through. No
-  counterparty or beneficiary miss gets through: every one of them disagrees with the fields.
-- Weighted to the EVAL mix, the 95% rows look worse (80.7%) than the counts because the one wrong kept
-  answer is a MATCH case, and each sampled MATCH stands for about 28 EVAL cases.
+- At 95%, D34 escalates exactly the same items as D29 (checked item by item on TRAIN and EVAL).
+- At 90%, every wrong answer let through is a VALUE_DATE_MISMATCH called MATCH (5 with skill v2, 3 without).
+- **Correction while recording D34:** the saved D28 EVAL runs were made with the D28 confidence threshold,
+  which had written `below_threshold` over the `policy` reason on every AMOUNT_MISMATCH answer. The first
+  version of this report simply cleared `below_threshold`, so those policy escalations counted as "not
+  escalated" (earlier figures: 44/141 escalated, 91/97 right). Python's routing is now redone on each saved
+  answer (`validate.reroute`, which restores policy, skill-conflict and blocking reasons) before the cut-off.
+  TRAIN runs and the saved demo run were not affected (no threshold had overwritten their reasons).
+
+**Limitation: value-date blind spot.** Some VALUE_DATE_MISMATCH cases carry the same date in the ledger and the
+bank row. No field check can see them, so an answer of MATCH agrees with the fields and passes the 90% cut-off:
+these are the only wrong answers it lets through, on TRAIN (4 of 59 kept) and on the EVAL follow-up (5 of 82
+kept with skill v2, 3 of 67 without).
+Listed in the README limitations.
 
 **Fallback:** `ROUTING_SCORE=d29` (env) restores the D29 average and cut-off 0.8438 (`config.load_routing`).
 Without `app/agent/routing_score.json` the code also falls back to D29.
@@ -848,12 +857,10 @@ Without `app/agent/routing_score.json` the code also falls back to D29.
 point to) and `score_version`. The review item page lists field agreement first and shows the field
 comparison table; it compares each suggestion with the cut-off of the score version it was recorded with.
 
-**Saved demo run:** rescored with `python -m app.agent.run --rescore data/saved_run/agent_results.json` (no
-model calls; answers unchanged). All 13 items agree with the fields. Same routing as D31: the 5 Verified
-short checks score 0.8737 (below 0.8741) and go to a person, and L-005 goes by policy. The D29-scored file
-is kept as `data/saved_run/agent_results.d29.json`.
+**Saved demo run:** re-routed with `python -m app.agent.run --rescore data/saved_run/agent_results.json` (no
+model calls; the model's answers are unchanged). All 13 items agree with the fields and are classified right.
+At 0.8689 the 5 Verified short checks (score 0.8737) are now handled automatically, including L-004
+(DUPLICATE) and L-008 (MATCH); only L-005 goes to a person, by policy (AMOUNT_MISMATCH). Before: 6 of 13
+(D31). The D29-scored file is kept as `data/saved_run/agent_results.d29.json`. The panel says so.
 
-**Open for the user:** whether to deploy the 90% cut-off (0.8689). On TRAIN it lets about 57% of Verified
-items through at 93% right with no dangerous misses, against the 95% target accepted in D30.
-
-**Spend for D33:** $0 (no model calls).
+**Spend for D34:** $0 (no model calls).

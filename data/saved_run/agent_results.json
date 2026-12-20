@@ -17,9 +17,9 @@
         "B-854"
       ],
       "missing_evidence": [],
-      "resolution": "escalate",
+      "resolution": "auto-adjust",
       "proposed_resolution": "auto-adjust",
-      "escalation_reason": "below_threshold",
+      "escalation_reason": null,
       "score": 0.8737
     },
     "amount_checks": [
@@ -181,7 +181,7 @@
       },
       "pointed": []
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-002",
@@ -201,9 +201,9 @@
         "B-204"
       ],
       "missing_evidence": [],
-      "resolution": "escalate",
+      "resolution": "auto-adjust",
       "proposed_resolution": "auto-adjust",
-      "escalation_reason": "below_threshold",
+      "escalation_reason": null,
       "score": 0.8737
     },
     "amount_checks": [
@@ -368,7 +368,7 @@
       },
       "pointed": []
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-003",
@@ -689,7 +689,7 @@
         "FX_CONVERSION_ERROR"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-004",
@@ -714,9 +714,9 @@
           "blocking": false
         }
       ],
-      "resolution": "escalate",
+      "resolution": "auto-adjust",
       "proposed_resolution": "auto-adjust",
-      "escalation_reason": "below_threshold",
+      "escalation_reason": null,
       "score": 0.8737
     },
     "amount_checks": [
@@ -879,7 +879,7 @@
         "DUPLICATE"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-005",
@@ -1159,7 +1159,7 @@
         "FX_FEE"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-006",
@@ -1179,9 +1179,9 @@
         "B-189"
       ],
       "missing_evidence": [],
-      "resolution": "escalate",
+      "resolution": "auto-adjust",
       "proposed_resolution": "auto-adjust",
-      "escalation_reason": "below_threshold",
+      "escalation_reason": null,
       "score": 0.8737
     },
     "amount_checks": [
@@ -1345,7 +1345,7 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-007",
@@ -1572,7 +1572,7 @@
         "MISSING_MESSAGE"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-008",
@@ -1592,9 +1592,9 @@
         "B-532"
       ],
       "missing_evidence": [],
-      "resolution": "escalate",
+      "resolution": "auto-adjust",
       "proposed_resolution": "auto-adjust",
-      "escalation_reason": "below_threshold",
+      "escalation_reason": null,
       "score": 0.8737
     },
     "amount_checks": [
@@ -1756,7 +1756,7 @@
       },
       "pointed": []
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-009",
@@ -1986,7 +1986,7 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-010",
@@ -2248,7 +2248,7 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-011",
@@ -2474,7 +2474,7 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-012",
@@ -2734,7 +2734,7 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   },
   {
     "ledger_id": "L-013",
@@ -2977,6 +2977,6 @@
         "VALUE_DATE_MISMATCH"
       ]
     },
-    "score_version": "d33"
+    "score_version": "d34"
   }
 ]

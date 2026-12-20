@@ -205,8 +205,8 @@ def test_item_page_shows_the_routing_score_with_its_parts_and_confidence_only_as
     assert "<label>Confidence</label>" not in html  # no longer a headline field
 
 
-def test_item_page_shows_the_d33_field_comparison_and_its_own_cut_off(tmp_path):
-    # D33: the score has a fifth part (field agreement) and the fields behind it are listed.
+def test_item_page_shows_the_d34_field_comparison_and_its_own_cut_off(tmp_path):
+    # D34: the score has a fifth part (field agreement) and the fields behind it are listed.
     from app.agent import config
 
     snap = write_snapshot(tmp_path / "L-1.sqlite", {"ledger": [LEDGER], "bank": [BANK], "ledger_history": []})
@@ -214,7 +214,7 @@ def test_item_page_shows_the_d33_field_comparison_and_its_own_cut_off(tmp_path):
     scored["answer"] |= {"score": 0.1306, "escalation_reason": "below_threshold"}
     scored["score_parts"] = {"validation": 1.0, "skill_agreement": 1.0, "query_coverage": 0.25, "sum_check": 1.0,
                              "field_agreement": 0.0}
-    scored["score_version"] = "d33"
+    scored["score_version"] = "d34"
     scored["score_fields"] = {"pointed": ["COUNTERPARTY_MISMATCH"],
                               "features": {"row": True, "date_delta_days": 0, "payee": "exact",
                                            "bank_code": "different", "reference": "cp_convention",
@@ -227,7 +227,7 @@ def test_item_page_shows_the_d33_field_comparison_and_its_own_cut_off(tmp_path):
 
     section = html[html.index('id="routing-score"'):html.index('id="model-confidence"')]
     assert re.search(r"<td>Field agreement</td><td class=\"num\">0</td>", section)
-    assert f"threshold {config.load_routing('d33')['threshold']}" in section
+    assert f"threshold {config.load_routing('d34')['threshold']}" in section
     fields = html[html.index('id="field-features"'):]
     assert "points to\n      COUNTERPARTY_MISMATCH" in fields
     assert "<td>Bank code in description vs account</td><td class=\"num\">different</td>" in fields

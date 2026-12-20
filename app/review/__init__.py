@@ -58,7 +58,7 @@ def import_results(conn, bot_path, agent_path):
             payload |= {"skill_evidence": r.get("skill_evidence", []),
                         "skill_conflicts": r.get("skill_conflicts", []),  # absent in older runs
                         "score_parts": r.get("score_parts"),  # D29 routing score parts; None before D29
-                        "score_fields": r.get("score_fields"),  # D33 field comparison; None before D33
+                        "score_fields": r.get("score_fields"),  # D34 field comparison; None before D34
                         "score_version": r.get("score_version")}
             payload |= {"model": calls[0]["model"] if calls else None, "model_calls": len(calls),
                         "cost_usd": round(sum(c["cost_usd"] for c in calls), 6),
@@ -107,14 +107,14 @@ def correction_from_form(form, bank_ids):
     return final, errors
 
 
-# The parts of Python's routing score (app/agent/score.py, D29 + D33), in display order.
+# The parts of Python's routing score (app/agent/score.py, D29 + D34), in display order.
 SCORE_PARTS = [("field_agreement", "Field agreement", "the answer's type explains exactly the field differences "
-                "Python found below (D33)"),
+                "Python found below (D34)"),
                ("validation", "Validation", "1 = first answer valid, 0.5 = after a retry, 0 = Python fallback"),
                ("skill_agreement", "Skill agreement", "0 if an approved skill's signal contradicts the answer"),
                ("query_coverage", "Query coverage", "queries used out of a full 8-query investigation"),
                ("sum_check", "Sum check", "Python's recomputed amounts fit the answer's type")]
-# The field comparison behind field agreement (app/agent/fields.py, D33), in display order.
+# The field comparison behind field agreement (app/agent/fields.py, D34), in display order.
 FIELD_LABELS = [("date_delta_days", "Date difference (days)"), ("payee", "Payee vs ledger counterparty"),
                 ("bank_code", "Bank code in description vs account"), ("reference", "Reference"),
                 ("currency", "Currency"), ("amount_difference", "Amount difference (bank - ledger)")]
@@ -213,7 +213,7 @@ def create_app(overrides=None):
             history=db.events(c, ledger_id), errors=errors, form=form,
             reviewer=session.get("reviewer", ""), verdicts=VERDICTS,
             exception_types=EXCEPTION_TYPES, resolutions=RESOLUTIONS,
-            # the cut-off of the score version this suggestion was recorded with (before D33: d29)
+            # the cut-off of the score version this suggestion was recorded with (before D34: d29)
             threshold=config.load_routing(s.get("score_version") or "d29")["threshold"],
             score_parts=SCORE_PARTS, field_labels=FIELD_LABELS)
 

@@ -57,8 +57,9 @@ def test_replay_runs_the_whole_flow_without_a_key(client, monkeypatch, tmp_path)
     assert "13 of 13 pending" in client.get("/review").get_data(as_text=True)
     learning = client.get("/?step=learning").get_data(as_text=True)
     assert "DUPLICATE" in learning
-    # The saved run is the v3 + score-routing recording (D31); escalations are stated, not hidden.
-    assert "After (reference-convention v3)" in learning and "Escalated to a person" in learning
+    # The saved run is the v3 recording (D31), re-routed with the D34 score at the 90% cut-off: the right
+    # L-004 / L-008 short checks agree with the fields and are now handled automatically.
+    assert "After (reference-convention v3)" in learning and "Handled automatically: auto-adjust" in learning
     assert "recorded with v2" not in learning
 
 

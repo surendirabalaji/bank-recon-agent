@@ -38,7 +38,7 @@ BUDGET = {"Verified": 2, "Unverified": 8}
 
 # Python routing score (app/agent/score.py) below the threshold -> escalate. The model's own
 # confidence no longer routes anything (D28: it was 0.99 for right and wrong alike).
-#   d33 (default): field features + process checks, three fitted numbers and the 95% cut-off, both
+#   d34 (default): field features + process checks, three fitted numbers and the 90% cut-off, both
 #        from the saved TRAIN runs (app/agent/routing_score.json, written by python -m app.stage_d routing)
 #   d29 (fallback, ROUTING_SCORE=d29): the plain average of four process checks, cut-off 0.8438
 ROUTING_PATH = Path(__file__).with_name("routing_score.json")
@@ -49,10 +49,10 @@ def load_routing(version):
     if version == "d29" or not ROUTING_PATH.exists():  # no fitted file yet -> the old score
         return D29_ROUTING
     saved = json.loads(ROUTING_PATH.read_text())
-    return {"version": "d33", "weights": saved["weights"], "threshold": saved["threshold"]}
+    return {"version": "d34", "weights": saved["weights"], "threshold": saved["threshold"]}
 
 
-ROUTING = load_routing(os.environ.get("ROUTING_SCORE", "d33"))
+ROUTING = load_routing(os.environ.get("ROUTING_SCORE", "d34"))
 ESCALATION_THRESHOLD = ROUTING["threshold"]
 
 # Snapshot and sandbox limits (D13)
