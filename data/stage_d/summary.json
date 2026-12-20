@@ -630,8 +630,15 @@
         "supported": 5
       }
     },
-    "human_graded": 0,
-    "agreement": null,
+    "human_graded": 20,
+    "agreement": 0.5,
+    "confusion": {
+      "human partly / judge partly": 1,
+      "human partly / judge supported": 1,
+      "human supported / judge not_supported": 1,
+      "human supported / judge partly": 8,
+      "human supported / judge supported": 9
+    },
     "cost_usd": 0.0629
   },
   "spent_usd": 5.4906,

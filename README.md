@@ -72,9 +72,11 @@ What it shows:
 - **Skill v2 was a mixed result.** It raised verdict and type accuracy (+0.14, +0.15, paired) and fixed duplicates, but
   lowered R_w (-0.038): its "normal settlement reference" signal talked the agent out of counterparty and
   field-corruption flags.
-- Blinded judge (`gpt-5.6-terra`, 20 explanations): 10 supported, 9 partly, 1 not supported. Most "partly"
-  grades are claims of absence ("no duplicate found") that cited rows cannot show. Human agreement is not
-  yet measured.
+- Blinded judge (`gpt-5.6-terra`, 20 explanations): 10 supported, 9 partly, 1 not supported. Hand-graded by a
+  person, also blind: 18 supported, 2 partly. **Judge-human agreement: 10/20 (0.50, 95% CI about 0.30-0.70).**
+  The judge is stricter than the person on absence claims ("no duplicate found"): 9 of the 10 disagreements are
+  explanations the person rated supported. On the other side, it missed both problems the person found (see
+  Limitations), so it is not yet a reliable stand-in for a human grader.
 
 ### Follow-up check after seeing EVAL (D29, not official results)
 
@@ -120,13 +122,20 @@ These were designed after the official numbers above were known, so they are ind
 - PARTIAL_MATCH (an unstated abbreviation rule in ReconEval) is missed by every configuration.
 - The reviewer in Stage C is simulated from TRAIN labels, not a person (see below).
 - Costs are estimates from token counts and list prices.
+- **Bank-code blind spot.** The bank description ends with a bank code (`<ref> / <beneficiary> / <bank code>`).
+  Explanations do not compare it with the account, and the judge does not notice when it is missing. In the hand
+  grades, J-07 (`SSBMLWBIXXX` vs account `HLBKRSEOSEX`) and J-17 (`GOLDENGATE-501` vs `DEUTDEFFXXX`) were rated
+  partly for this reason; the judge called J-17 supported and graded J-07 partly for an unrelated reason. Both
+  are COUNTERPARTY_MISMATCH cases (the agent said FIELD_CORRUPTION and MATCH), which fits the agent's weak
+  counterparty results.
 
 ## Future work
 
 - **Bigger Verified budget, then recalibrate.** Give Verified items more than 2 queries so that a MATCH is
   backed by a full check. Recalibrate the routing score on fresh TRAIN cases, then evaluate once on a new
   EVAL sample. This is the fix for sending every short check to a person.
-- Hand-grade the 20 judge explanations to measure judge agreement.
+- Have the investigator compare the description's bank code with the account, and give the judge the same
+  check, then re-measure judge-human agreement.
 - Evaluate v3 on all types, MATCH included (the follow-up reran only 3 types).
 - Repeat runs to measure run-to-run noise.
 

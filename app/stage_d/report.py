@@ -146,6 +146,9 @@ def build(out, weights, eval_counts, spent_usd):
              "human_graded": len(human),
              "agreement": (sum(human[j["id"]] == j["grade"] for j in judged if j["id"] in human) / len(human)
                            if human else None),
+             # (human grade, judge grade) -> count, over the hand-graded explanations
+             "confusion": {f"human {h} / judge {g}": n for (h, g), n in sorted(Counter(
+                 (human[j["id"]], j["grade"]) for j in judged if j["id"] in human).items())},
              "cost_usd": round(sum(j["cost_usd"] for j in judged), 4)}
 
     first = next(iter(paired.values()))["skills"] if paired else {}

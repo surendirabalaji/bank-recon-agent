@@ -593,7 +593,7 @@ an unstated abbreviation rule).
 **Judge** (`gpt-5.6-terra`, blinded: no config, model, or labels; 10 per config, shuffled, ids J-01..J-20):
 skill 5 supported / 4 partly / 1 not supported; no skill 5 / 5 / 0. Most "partly" grades are
 absence claims ("no duplicate found in history") that cited rows cannot show, and claims resting on
-the skill's convention, which the judge does not see. Human agreement: **pending**; the blind sheet is
+the skill's convention, which the judge does not see. Human agreement: measured in D32; the blind sheet is
 `output/stage_d/judge_handgrade.csv` (fill the grade column, rerun `report`).
 
 **Cost.** $5.49 estimated in total: calibration $1.32, EVAL $4.11, judge $0.06. Single run per
@@ -708,7 +708,7 @@ User decisions:
 - **Bigger Verified budget, then recalibrate.** Give Verified items more than 2 queries so a MATCH answer is
   backed by a full check, rerun calibration on fresh TRAIN cases, and only then evaluate once more on a
   new EVAL sample. This is the fix for routing every short check to a person.
-- Hand-grade the 20 judge explanations (`output/stage_d/judge_handgrade.csv`) to measure judge agreement.
+- ~~Hand-grade the 20 judge explanations~~ done in D32.
 - Run v3 on MATCH and the other types (D29 only reran 3 types) in that next evaluation.
 - Repeat runs to measure run-to-run noise (the ReconEval card warns single-run R_w margins under ~0.08 are noise).
 
@@ -730,3 +730,29 @@ separately. Rows are green (right, automatic), amber (right, sent to a person) o
 shows the Python routing score instead of the model's confidence. Step 5's before/after cards show the
 skill version, whether the item is wrong, and any escalation with its reason and score. The note that the
 replay uses v2 is removed.
+
+## D32: Judge vs human agreement (2026-12-20)
+
+The user hand-graded the 20 blinded D28 explanations (same sheet, without the judge's grades):
+18 supported, 2 partly (J-07, J-17). Stored in `data/stage_d/judge_handgrade.csv`; `report` now also gives a
+human-by-judge confusion table. No model calls. Only the `judge` fields of `summary.json` changed; the D28
+results are otherwise identical to b18c2b1.
+
+**Agreement: 10/20 = 0.50** (Wilson 95% CI about 0.30-0.70).
+
+| Human \ Judge | supported | partly | not supported |
+|---|---|---|---|
+| supported (18) | 9 | 8 | 1 |
+| partly (2) | 1 | 1 | 0 |
+
+- **The judge is too strict where the person is not:** 9 of the 10 disagreements are explanations the person
+  rated supported. Most are absence claims ("no duplicate found in history") that a row list cannot show,
+  and one (J-09) rests on the skill's convention, which the judge does not see.
+- **The judge is too lenient where it matters:** the person rated J-07 and J-17 partly because each explanation
+  misses a bank code in the description (`SSBMLWBIXXX` vs account `HLBKRSEOSEX`; `GOLDENGATE-501` vs
+  `DEUTDEFFXXX`). The judge called J-17 supported and graded J-07 partly for a different reason (the absence
+  claim), so it caught neither bank-code problem. Both cases are COUNTERPARTY_MISMATCH (agent: FIELD_CORRUPTION,
+  MATCH), the type the agent misses most (D28).
+- Conclusion: the judge is not yet a reliable stand-in for a human grader. Listed in the README as a limitation
+  (bank-code blind spot), with future work: have the investigator and the judge compare the description's
+  bank code with the account, then re-measure agreement.

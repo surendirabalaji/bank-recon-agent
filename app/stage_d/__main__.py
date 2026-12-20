@@ -316,7 +316,8 @@ def report_cmd(args):
     SAVE.mkdir(parents=True, exist_ok=True)
     (SAVE / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (SAVE / "eval_predictions.jsonl").write_text("".join(json.dumps(p) + "\n" for p in predictions))
-    for name in ("calibration.json", "judge.jsonl", "calibration_score.json", "rerun_skills_v3.jsonl"):
+    for name in ("calibration.json", "judge.jsonl", "calibration_score.json", "rerun_skills_v3.jsonl",
+                 "judge_handgrade.csv"):
         if (OUT / name).exists():
             (SAVE / name).write_text((OUT / name).read_text())
     print(markdown(summary))
