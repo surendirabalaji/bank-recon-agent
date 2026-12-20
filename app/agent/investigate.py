@@ -1,0 +1,119 @@
+"""The investigation loop for one ledger item (DECISIONS.md D12).
+
+query -> inspect -> query ... until the model answers or the budget runs out; then validate in
+Python; one retry with tools off; otherwise a Python-made escalation.
+"""
+
+import json
+
+from pydantic import ValidationError
+
+from app.agent.prompts import INSTRUCTIONS, case_message
+from app.agent.provider import estimate_cost
+from app.agent.sandbox import run_query
+from app.agent.schema import PUBLIC_FIELDS, QUERY_TOOL, Answer, answer_format
+from app.agent.validate import validate
+
+
+def row_ids_in(result, known_ids):
+    """Snapshot row ids that appear anywhere in a query result."""
+    return sorted({v for row in result.get("rows", []) for v in row if v in known_ids})
+
+
+def escalation(missing):
+    """The safe fallback answer when no valid answer can be produced."""
+    return {"verdict": "EXCEPTION", "exception_type": None, "resolution": "escalate",
+            "matched_bank_ids": [], "confidence": 0.0,
+            "reason": "No valid, evidence-backed answer; sent to a human.",
+            "evidence_row_ids": [], "missing_evidence": missing}
+
+
+class Investigation:
+    def __init__(self, provider, target, rpa_status, snapshot_path, tables, budget, limits):
+        self.provider = provider
+        self.target = target
+        self.snapshot_path = snapshot_path
+        self.tables = tables
+        self.budget = budget
+        self.limits = limits  # {"max_rows": ..., "seconds": ...}
+        self.known_ids = {r["id"] for rows in tables.values() for r in rows}
+        self.seen_ids = set()
+        self.queries_used = 0
+        self.scratchpad = []
+        self.calls = []
+        self.items = [{"role": "user", "content": case_message(target, rpa_status, budget)}]
+
+    def ask(self, tools_on):
+        reply = self.provider.respond(
+            instructions=INSTRUCTIONS, input_items=self.items, tools=[QUERY_TOOL],
+            text_format=answer_format(), tool_choice="auto" if tools_on else "none")
+        self.items += reply.output_items
+        self.calls.append({"model": self.provider.config.model,
+                           "settings": self.provider.config.settings(),
+                           "usage": reply.usage, "latency_s": round(reply.latency_s, 3),
+                           "cost_usd": round(estimate_cost(self.provider.config, reply.usage), 6)})
+        return reply
+
+    def run_tool(self, call):
+        args = call["arguments"]
+        if self.queries_used >= self.budget:  # not counted: the budget is already spent
+            result = {"error": "rejected: query budget exhausted"}
+        elif call["name"] != "query_case":
+            self.queries_used += 1
+            result = {"error": f"rejected: unknown tool {call['name']}"}
+        else:
+            self.queries_used += 1
+            result = run_query(self.snapshot_path, args["sql"], args["params"],
+                               self.limits["max_rows"], self.limits["seconds"])
+        ids = row_ids_in(result, self.known_ids)
+        self.seen_ids.update(ids)
+        left = self.budget - self.queries_used
+        outcome = result["error"] if "error" in result else (
+            f"{result['row_count']} rows" + (" (truncated)" if result["truncated"] else ""))
+        self.scratchpad.append({"step": self.queries_used, "hypothesis": args.get("hypothesis", ""),
+                                "sql": args.get("sql", ""), "params": args.get("params", []),
+                                "returned_row_ids": ids, "outcome": outcome})
+        self.items.append({"type": "function_call_output", "call_id": call["call_id"],
+                           "output": json.dumps({**result, "queries_left": left})})
+
+    def check(self, reply):
+        """Parse and validate a final reply. Returns (answer dict or None, errors)."""
+        if reply.tool_calls:
+            return None, ["tool call made while tools were off"]
+        try:
+            answer = Answer.model_validate_json(reply.text or "")
+        except ValidationError as e:
+            return None, [f"schema: {err['loc']}: {err['msg']}" for err in e.errors()]
+        checks, reason, errors = validate(answer, self.tables, self.seen_ids, self.target["id"])
+        if errors:
+            return None, errors
+        public = {k: getattr(answer, k) for k in PUBLIC_FIELDS} | {"reason": reason}
+        return {"answer": public, "amount_checks": checks, "raw_reason": answer.reason}, []
+
+    def run(self):
+        reply = self.ask(tools_on=True)
+        for _ in range(self.budget + 2):  # hard stop even if the model keeps calling tools
+            if not reply.tool_calls:
+                break
+            for call in reply.tool_calls:
+                self.run_tool(call)
+            reply = self.ask(tools_on=self.queries_used < self.budget)
+
+        result, errors = self.check(reply)
+        notes = []
+        if errors:  # one retry, tools off
+            for call in reply.tool_calls:  # every function call needs an output before the next turn
+                self.items.append({"type": "function_call_output", "call_id": call["call_id"],
+                                   "output": json.dumps({"error": "rejected: tools are off"})})
+            notes.append({"attempt": 1, "errors": errors})
+            self.items.append({"role": "user", "content":
+                               "Your answer was rejected:\n- " + "\n- ".join(errors) +
+                               "\nFix it using only rows you already saw. No more queries."})
+            result, errors = self.check(self.ask(tools_on=False))
+            if errors:
+                notes.append({"attempt": 2, "errors": errors})
+                result = {"answer": escalation(["a valid answer: " + e for e in errors]),
+                          "amount_checks": [], "raw_reason": None}
+
+        return {**result, "validation_notes": notes, "queries_used": self.queries_used,
+                "budget": self.budget, "scratchpad": self.scratchpad, "calls": self.calls}

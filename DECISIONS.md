@@ -19,13 +19,20 @@ pages easy for the Robot Framework bot to drive, and Flask is small enough to ex
 **Why:** a single file, no server, and plain SQL with no ORM to explain. It keeps an audit trail
 of bot result -> agent suggestion -> human decision.
 
-## D4: Agent framework: LangGraph
+## D4: Agent framework: LangGraph (SUPERSEDED by D11 and D12)
+
+> Superseded 2026-12-19: the agent calls the OpenAI Responses API directly through a small provider
+> interface (D11), and the loop is plain Python (D12). LangGraph/LangChain were removed from requirements.
+
 
 **Why:** the investigation is an explicit state graph (load item -> gather evidence -> suggest -> stop),
 so each step is visible and testable. Model providers plug in through LangChain integrations
 (`langchain-anthropic`, `langchain-openai`).
 
-## D5: Local open-source model: OPEN
+## D5: Local open-source model: OPEN (SUPERSEDED by D11)
+
+> Superseded 2026-12-19: OpenAI API only. No local model.
+
 
 Not decided yet. We will choose it when it's needed, after discussing which model fits the task
 and why (tool calling, structured output, size vs. 16 GB RAM on this Mac). Ollama is not installed yet.
@@ -41,7 +48,11 @@ The agent answers `MATCH` or `EXCEPTION`. When it is unsure, it answers `EXCEPTI
 `resolution` value (73 eval rows). Defaulting to EXCEPTION when unsure is also the safe side:
 a missed exception costs more than an extra human look.
 
-### Escalation threshold: PENDING (needs the agent; D5 model still open)
+### Escalation threshold: PENDING (needs the agent; D5 model still open) (SUPERSEDED by D17)
+
+> Superseded 2026-12-19: calibration now reports both a 95% and a 90% target with coverage (D17).
+> The `verdict` rule above (MATCH or EXCEPTION, `escalate` is a resolution) still stands.
+
 
 The threshold is measured, not guessed. The dataset has no confidence labels, so the
 confidences come from the agent's own predictions. Method:
@@ -87,6 +98,9 @@ is `booked_at` vs `value_date`). Our ledger has no `booked_at`, so those rows ca
 demo only picks date-mismatch rows where the two dates actually differ.
 
 ## D8: The old bot's amount-only rule is confidently wrong; the agent reviews ALL items
+
+> Still in force. Query budgets for the two kinds of review are set in D12.
+
 
 The rule-based bot checks only "same account + exactly one bank row with the same amount". In ReconEval
 this marks as **Verified** every exception whose amounts agree: BENEFICIARY_MISMATCH, COUNTERPARTY_MISMATCH,
@@ -135,3 +149,195 @@ searching `100.00` also matches `1100.00` (2 entries), so the bot says Unverifie
 Neither happens in the current demo data.
 
 <!-- D11 and later go below -->
+
+## D11: Model provider and roles: OpenAI only, behind a provider interface
+
+Supersedes D4 (LangGraph) and D5 (local model). Model ids and settings live in `app/agent/config.py`.
+`app/agent/provider.py` defines the interface (`Provider.respond(...)`) and the only real
+implementation, `OpenAIProvider`, which uses the **Responses API**. `OPENAI_API_KEY` is read from `.env`
+by the OpenAI client and is never put in prompts, logs, or output files.
+
+| Role | Model | Settings (fixed, recorded in every log line) | Used from |
+|---|---|---|---|
+| Investigator | `gpt-6.2-sol` | `reasoning.effort="medium"`, no `temperature`, `store=false` | Stage A |
+| Skill writer | `gpt-6.3-astra` | `reasoning.effort="medium"`, no `temperature` | Stage C |
+| Explanation judge | `gpt-5.6-terra` | `reasoning.effort="low"`, no `temperature` | Stage D |
+| Cheaper investigator candidate | `gpt-6.1-terra` | same as investigator | Stage D pilot |
+
+Prices, Standard tier, USD per 1M tokens, short context (<=272K input), checked on 2026-12-19 against
+developers.openai.com/api/docs/pricing and each model page:
+
+| Model | Input | Cached input | Output |
+|---|---|---|---|
+| gpt-6.2-sol | 2.00 | 0.10 | 10.00 |
+| gpt-6.3-astra | 8.00 | 0.40 | 40.00 |
+| gpt-6.1-terra | 1.00 | 0.05 | 5.00 |
+| gpt-5.6-terra | 2.00 | 0.20 | 12.00 |
+
+Discrepancies found: (1) the `gpt-6.2-sol` model page does not list allowed `reasoning.effort` values
+(it only says `none` is rejected); `medium` is used as asked, to be confirmed by the first live call.
+(2) No model page documents `temperature`, so it is omitted everywhere. (3) Third-party copies of the
+pricing page mix the Fast tier (2x) into "standard" tables; the official model pages agree with the
+Standard table above. Cost estimates in logs use the Standard rates and ignore cache-write charges.
+
+**Why:** one provider keeps the code small; the interface lets tests use a scripted fake provider, and
+lets Stage D swap the investigator model without touching the loop.
+
+## D12: Agent workflow: RPA first, then every item gets investigated
+
+The Robot Framework bot is unchanged: exact amount search in the account, exactly one hit = `Verified`,
+anything else = `Unverified`. Its status is passed to the investigator (D8: Verified is not trusted).
+
+- **Verified** -> short check, at most **2** queries: beneficiary name (= ledger `counterparty`, D7),
+  value date, duplicate reference.
+- **Unverified** -> full investigation, at most **8** queries.
+
+Loop (`app/agent/investigate.py`, plain Python): the model gets the target ledger row, the RPA status,
+the snapshot schema and its query budget, and one tool, `query_case`. It forms a hypothesis, queries,
+inspects, and confirms or revises until it answers or the budget is used up; then tools are switched
+off (`tool_choice="none"`) and it must answer. Rejected and timed-out queries count against the budget.
+An invalid final answer gets **one** retry with tools off. If that fails too, Python returns
+`EXCEPTION` + `resolution="escalate"` listing what is missing. In Stage A confidence is only logged.
+
+The tool takes a third argument, `hypothesis` (one sentence), in addition to `sql` and `params`.
+**Why:** the scratchpad must record a hypothesis per step, and the only reliable way to get one per
+query is to make it a required, strict tool argument.
+
+## D13: Case snapshot and SQL sandbox
+
+Each item gets its own read-only SQLite file (`output/snapshots/<ledger id>.sqlite`) built by
+`app/agent/snapshot.py` from an explicit column allowlist (the raw CSV columns, values kept as text):
+
+- `ledger`: the target row + all ledger rows in the same account (bank code) whose date is within
+  **±30 calendar days, inclusive** of the target's value date. Rows whose date cannot be parsed are
+  included, so corrupted fields stay visible.
+- `bank`: all bank rows in the same account in the same window (same date rule). All amounts.
+- `ledger_history`: `id, date, reference` of every same-account ledger row dated before the target,
+  for duplicate-reference checks.
+
+Row ids are kept as-is so evidence can be cited. Nothing else is copied: no task ids, labels,
+answer keys, or `expected` fields; a test seeds such fields with marker values and fails if they reach
+the snapshot, the prompts, or any tool result.
+
+`query_case` (`app/agent/sandbox.py`) opens the file with `mode=ro`, sets `PRAGMA query_only=ON`, and
+installs an authorizer that allows only `SELECT`, reads of the three snapshot tables, (recursive) CTEs,
+and an allowlist of functions (`abs, round, sum, count, min, max, avg, total, ...`). Everything else
+(writes, `PRAGMA`, `ATTACH`, `sqlite_master`, `load_extension`, ...) is denied. One statement only,
+bound parameters, at most **200** rows returned with a `truncated` flag, and a **2-second** deadline
+through the progress handler. If a case needs evidence outside the snapshot, the agent lists it in
+`missing_evidence` and escalates.
+
+## D14: Answer schema and evidence validation
+
+Public fields: `verdict` (MATCH|EXCEPTION, D6), `exception_type` (the 9 ReconEval types + the 4 D9
+types, or null), `resolution` (auto-adjust|flag-review|reject|rebook|escalate), `matched_bank_ids`,
+`confidence` (0-1), `reason`, `evidence_row_ids`, `missing_evidence`. Internal field: `amount_checks`,
+each a claimed calculation (`signed_sum`, `multiply`, or `divide`) over `(row_id, field)` operands
+with a currency and a claimed result. The model answers through Structured Outputs (strict JSON schema
+generated from the Pydantic model) and calls the tool with strict function arguments.
+
+Python (`app/agent/validate.py`) rejects the answer unless:
+- every evidence/operand id exists in the snapshot **and** appeared in a tool result (the target ledger
+  id counts as seen, since it is in the input);
+- every `matched_bank_ids` entry is a bank row;
+- every amount check recomputes exactly with `Decimal` from the raw CSV values (sums must use one
+  currency and match exactly; products/quotients are compared at the claimed number of decimals);
+- if there are matched bank rows, one amount check links the target row to all of them;
+- MATCH has no exception type; EXCEPTION has one unless it escalates; `missing_evidence` implies escalate;
+- `reason` has no hand-written money figures: it uses `{check_N}` placeholders, which Python fills
+  from the validated values.
+
+**Why:** the model may propose numbers but never asserts them; every figure a reviewer sees was
+recomputed by Python from cited rows.
+
+## D15: Scratchpad and logs
+
+`python -m app.agent.run` writes, without ever opening the answer key:
+- `output/agent_results.json`: per item the public answer, validated amount checks, validation notes,
+  and the **scratchpad** (per step: hypothesis, SQL, params, returned row ids, outcome). Stage B's
+  review screen and audit log read this file.
+- `output/agent_trace.jsonl`: per item the full model input/output items, and per model call the
+  model, settings, tokens, estimated cost, and latency.
+
+Scoring is a separate step (`python -m app.agent.report`), the only agent module that reads
+`answer_key.csv`.
+
+## D16: Learning loop (Stage C, skills)  PLANNED
+
+Corrections come from a **simulated reviewer whose answers come from the TRAIN answer key**; the
+README must say so. From a correction, the skill writer (`gpt-6.3-astra`) drafts a skill: an
+applicability condition, parameterized SQL, and evidence requirements. A skill version becomes active
+only after it passes one positive and one counterexample TRAIN case **and** the user approves it.
+Active skills are given to the investigator as extra hints; it can still write its own queries.
+Skills are frozen (versioned) before any evaluation run.
+
+**First target (from the Stage A review, 2026-12-19): the reference convention.** In Stage A the
+investigator did not know how statement references relate to ledger references:
+- L-002 and L-008 (true MATCH) were escalated because `OUR-PAY-000564` vs `CP-INS-000564` and
+  `OUR-PAY-000721` vs `CP-PAY-000721` "differ".
+- L-004 (true DUPLICATE) was called MATCH at 0.999 because the statement carries our own `OUR-PAY-003758`.
+
+TRAIN shows the pattern (counted by us, not given to the agent): every non-duplicate pair has
+`OUR-<type>-<n>` in the ledger and `CP-<type>-<n>` on the statement with the same `<n>`
+(2,920 of 2,920 pairs with a statement), and all 98 DUPLICATE pairs have identical references.
+**This must not be hard-coded** in the prompt or code. It has to be learned the Stage C way: simulated
+TRAIN corrections -> skill writer drafts the skill -> positive + counterexample TRAIN tests -> user
+approval. Demo items are never used as the skill's test cases.
+
+## D17: Pilot, calibration, and evaluation (Stage D)  PLANNED
+
+- **Pilot:** `gpt-6.2-sol` vs `gpt-6.1-terra` on the same 50 stratified TRAIN cases, same snapshots,
+  budgets, and skills setting. Record results and the model chosen.
+- **Splits:** TRAIN for model choice, tuning, calibration, and skills. EVAL only for final scoring.
+- **Calibration** (replaces the D6 threshold method): on TRAIN, find the lowest confidence threshold
+  where >= 95% of non-escalated answers are correct; report the same at 90%, with coverage for both,
+  and say so if a target can't be reached. Answers below the threshold -> `resolution="escalate"`.
+- **Code scoring:** verdict, exception type, resolution, matched rows, arithmetic.
+- **Explanation judge** (`gpt-5.6-terra`): answers only "do the cited rows support the explanation?",
+  blind to investigator model and skills setting; validated against 20 explanations hand-graded by the
+  user, agreement reported.
+- **Runs:** chosen investigator on all 800 eval cases; both investigators on the same stratified
+  200-case subset; with and without skills, settings frozen.
+- **Report:** verdict accuracy, exception-type accuracy + confusion matrix, R_w vs the 0.667
+  always-EXCEPTION baseline, flag precision/F1, dangerous-miss rate, escalation rate, calibration,
+  cost per 1,000 cases, latency, results by difficulty, and the rules-only baseline. D9 cases scored
+  separately.
+
+## D18: Human review screen and audit log (Stage B)  PLANNED
+
+The review screen (`app/review`, Flask, D2) reads `output/agent_results.json`: each suggestion with
+its rendered reason, validated amount checks, and scratchpad. The reviewer approves or rejects; every
+step (bot result -> agent suggestion -> human decision) is stored in SQLite (D3) as the audit log.
+
+## D19: Stage A outcome (2026-12-19)
+
+13 demo items, `gpt-6.2-sol`, budgets 2/8: verdict right 10/13, all fields right 1/13, 66 model calls,
+est. $0.25. All 16 `{check_N}` placeholders were rendered from validated values; no validation retries.
+Misses: L-002/L-008/L-004 (reference convention, D16 first target) and resolution mismatches, mostly
+caused by escalation (7 of 13 items), see D20.
+
+## D20: Escalation vs. confidence  PROPOSED (needs approval)
+
+**Problem.** 7 of 13 Stage A answers are `resolution="escalate"` with confidence 0.83-0.98. That reads
+as "very sure, but please ask a human", which is inconsistent. Three causes:
+1. `escalate` does two jobs: a business resolution (ReconEval uses it, e.g. a large AMOUNT_MISMATCH)
+   and the agent's "I'm not sure" signal.
+2. D14's rule "missing_evidence -> resolution must be escalate". The model almost always lists documents
+   that no snapshot can contain (remittance advice, FX confirmations), so its best resolution
+   (rebook, flag-review, auto-adjust) gets replaced by escalate.
+3. Confidence is "probability that verdict, type, and resolution are correct", and the model is
+   rightly sure that escalating is a correct, safe answer.
+
+**Proposed fix: separate the agent's proposal from the routing decision.**
+- The model always gives its **best proposal**: `resolution` is the business resolution it would apply.
+  It may still be `escalate` when the case itself calls for it (policy), never to express doubt.
+- `confidence` = probability that this proposal is correct.
+- `missing_evidence` becomes a list of `{item, blocking: bool}`. Non-blocking items are shown to the
+  reviewer only. Blocking means the link itself cannot be proved from the snapshot.
+- **Python** decides escalation and records why: `resolution="escalate"` with
+  `escalation_reason` in {validation_failed, blocking_evidence, below_threshold (Stage D)}, while keeping
+  `proposed_resolution` and `confidence` of the model's proposal. The Python fallback keeps
+  confidence 0.0.
+- D6 still holds (verdict MATCH|EXCEPTION, escalate is a resolution) and D17's "route below-threshold
+  answers to resolution=escalate" still works. Scoring can then report both the proposal accuracy
+  and the escalation rate, and calibration measures the proposal, not the routing.

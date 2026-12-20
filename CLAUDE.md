@@ -16,7 +16,7 @@ Flow: `bot (exact match) -> Unverified items -> agent (suggestion) -> human revi
 app/
   bank/       mock of the 2 pages the bot drives: /review-transactions + "Arcadia Bank (mock)" (Flask)
   review/     human review screen for agent suggestions (Flask), not the /review-transactions page
-  agent/      investigator agent (LangGraph)
+  agent/      investigator agent (OpenAI Responses API, SQL snapshot per item)
   db.py       SQLite storage (stdlib sqlite3)
 bot/          Robot Framework bot (reconcile.robot + README)
 data/         seed data; data/raw/ is git-ignored
@@ -42,6 +42,11 @@ python -m app.bank        # mock site on http://127.0.0.1:5001 (needs BANK_USER/
 python -m app.bank reset  # clean state: deletes output/bot_results.json
 robot --outputdir output bot/reconcile.robot   # the rule-based bot (site must be running);
                                                # HEADLESS=false to watch, BASE_URL=... for another server
+
+python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004]
+                          # investigator on every item (needs OPENAI_API_KEY in .env and
+                          # output/bot_results.json); writes output/agent_results.json + agent_trace.jsonl
+python -m app.agent.report [--scratchpad L-004]   # scoring step: the only one that reads answer_key.csv
 ```
 
 Mock site pages: `/review-transactions` (company ledger, statuses), `/login`, `/accounts`,
@@ -51,7 +56,7 @@ Mock site pages: `/review-transactions` (company ledger, statuses), `/login`, `/
 `data/raw/` (git-ignored) holds the ReconEval download:
 `load_dataset("caiotheodoro/recon-eval", cache_dir="data/raw/hf_cache").save_to_disk("data/raw/recon-eval")`.
 
-Commands for the bank site, bot, agent, and review screen will be added as they are built.
+Commands for the review screen will be added as it is built.
 
 ## Rules
 

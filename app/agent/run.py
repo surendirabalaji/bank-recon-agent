@@ -1,0 +1,80 @@
+"""Run the investigator on every ledger item (Stage A).
+
+    python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004]
+
+Reads only ledger.csv, bank.csv, and the bot's statuses. Never opens the answer key.
+Writes output/agent_results.json (answers + scratchpads) and output/agent_trace.jsonl.
+"""
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from app.agent import config
+from app.agent.investigate import Investigation
+from app.agent.snapshot import BANK_COLUMNS, LEDGER_COLUMNS, build_snapshot, read_rows
+
+
+def load_statuses(path):
+    """ledger_id -> "Verified" | "Unverified" from the bot's results (nothing else is kept)."""
+    return {r["ledger_id"]: r["status"] for r in json.loads(Path(path).read_text())}
+
+
+def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, ids=None):
+    ledger = read_rows(ledger_csv, LEDGER_COLUMNS)
+    bank = read_rows(bank_csv, BANK_COLUMNS)
+    statuses = load_statuses(bot_results)
+    for target in ledger:
+        if ids is not None and target["id"] not in ids:
+            continue
+        status = statuses.get(target["id"], "Unverified")  # no bot result: treat as Unverified
+        path = Path(snapshot_dir) / f"{target['id']}.sqlite"
+        tables = build_snapshot(target, ledger, bank, path, config.WINDOW_DAYS)
+        start = time.monotonic()
+        inv = Investigation(provider, target, status, path, tables, config.BUDGET[status],
+                            {"max_rows": config.MAX_ROWS, "seconds": config.QUERY_SECONDS})
+        result = inv.run()
+        yield {"ledger_id": target["id"], "rpa_status": status, "snapshot": str(path),
+               "latency_s": round(time.monotonic() - start, 3), **result}, inv.items
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--model", default=config.ROLES["investigator"], choices=sorted(config.MODELS))
+    parser.add_argument("--limit", type=int, help="investigate only the first N items")
+    parser.add_argument("--only", nargs="*", help="investigate only these ledger ids")
+    args = parser.parse_args()
+
+    load_dotenv()  # OPENAI_API_KEY; read by the OpenAI client, never logged
+    from app.agent.provider import OpenAIProvider
+
+    provider = OpenAIProvider(config.MODELS[args.model])
+    ids = [r["id"] for r in read_rows(config.LEDGER_CSV, ["id"])]
+    if args.only:
+        ids = [i for i in ids if i in args.only]
+    ids = set(ids[: args.limit] if args.limit else ids)
+
+    results = []
+    Path(config.TRACE_PATH).parent.mkdir(parents=True, exist_ok=True)
+    with open(config.TRACE_PATH, "w") as trace:
+        for result, items in investigate_all(provider, config.LEDGER_CSV, config.BANK_CSV,
+                                             config.BOT_RESULTS, config.SNAPSHOT_DIR, ids):
+            results.append(result)
+            trace.write(json.dumps({"ledger_id": result["ledger_id"], "items": items,
+                                    "calls": result["calls"]}) + "\n")
+            a = result["answer"]
+            cost = sum(c["cost_usd"] for c in result["calls"])
+            print(f"{result['ledger_id']} {result['rpa_status']:<10} {a['verdict']:<9} "
+                  f"{a['exception_type'] or '-':<20} {a['resolution']:<11} "
+                  f"q={result['queries_used']}/{result['budget']} ${cost:.4f}", flush=True)
+
+    Path(config.RESULTS_PATH).write_text(json.dumps(results, indent=2))
+    total = sum(c["cost_usd"] for r in results for c in r["calls"])
+    print(f"\n{len(results)} items, est. ${total:.4f}. Wrote {config.RESULTS_PATH}, {config.TRACE_PATH}")
+
+
+if __name__ == "__main__":
+    main()
