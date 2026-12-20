@@ -1,7 +1,7 @@
 {
   "name": "reference-convention",
   "version": 3,
-  "status": "tested",
+  "status": "active",
   "created_at": "2026-12-20T08:36:56+00:00",
   "skill": {
     "title": "Distinguish duplicate ledger-reference echoes from consistent counterparty references",
@@ -601,5 +601,7 @@
     "passed": true,
     "cost_usd_this_call": 0.199666,
     "rule": "fail if any held-out case is flagged without the skill but MATCH with it"
-  }
+  },
+  "approved_by": "Suren",
+  "approved_at": "2026-12-20T16:48:58+00:00"
 }

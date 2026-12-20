@@ -602,6 +602,10 @@ difference here (-0.038) is below that.
 
 ## D29: Python routing score and skill v3 (2026-12-20)
 
+> **All EVAL numbers in D29 are a follow-up check after seeing EVAL**: the score and v3 were designed
+> after the D28 EVAL results were known, so they are indicative, not official. Official results: D28,
+> commit b18c2b1. The TRAIN calibration below is unaffected.
+
 User decisions after D28: replace the model's confidence with a Python score for escalation; reword the
 skill so its counterparty-reference signal never implies MATCH; add a held-out test on the agent's answer;
 rerun only the EVAL counterparty, field-corruption and duplicate cases, capped at $0.60.
@@ -636,7 +640,7 @@ What the score can and cannot see: every wrong D28 answer was a Verified 2-query
 most 0.8125), but so were most right MATCH answers. The score cannot tell them apart; it routes **all**
 short checks to a person.
 
-**On EVAL** (score threshold applied in Python to the saved D28 runs; not tuned on them):
+**On EVAL, follow-up check after seeing EVAL** (score threshold applied in Python to the saved D28 runs; nothing tuned on them):
 
 | | Skill v2 | No skill |
 |---|---|---|
@@ -647,7 +651,7 @@ short checks to a person.
 The 95% target **is not met on EVAL** (wide interval: few items are kept). Better than D28's confidence
 threshold (which kept nothing), but the score's only real lever is "did the agent do a full investigation".
 
-### Skill v3 (`skills/reference-convention/v3.json`, status **tested**, not approved)
+### Skill v3 (`skills/reference-convention/v3.json`; tested here, approved in D30)
 
 Hand edit of v2 (no writer call): `CP_SHARED_IDENTIFIER` now reads "Reference consistent ... Other fields
 still need checking: amount, currency, value date, beneficiary name, bank code, and whether any field is
@@ -665,7 +669,8 @@ signals, evidence requirements, and rationale. SQL, signals, and suggested types
   allowance was too cautious and was not resumable; fixed and rerun clean). The two attempts disagreed
   on some cases (run-to-run noise), so 8 cases is a weak test.
 
-**EVAL rerun, v3** (`python -m app.stage_d rerun --cap 0.60`): same sampled cases as D28, routing score on.
+**EVAL rerun, v3, follow-up check after seeing EVAL** (`python -m app.stage_d rerun --cap 0.60`): same sampled
+cases as D28, routing score on.
 The cap stopped it at **37 of 45** cases ($0.47; the last 8 in round-robin order not started).
 
 | Type (paired cases) | Type right v2 / v3 / none | Flagged v2 / v3 / none | Called MATCH v2 / v3 / none |
@@ -681,8 +686,28 @@ The cap stopped it at **37 of 45** cases ($0.47; the last 8 in round-robin order
 - Spliced indication only (v3 answers for these 3 types, v2 for the rest; **v3 was not run on MATCH**, which
   it could also change): R_w 0.822 [0.775, 0.866] vs v2 0.740 and no skill 0.779; type accuracy 0.823.
 
-**Open for the user:** approve v3 or not (`python -m app.skills approve reference-convention 3 --by <name>`;
+**Was open for the user (decided in D30):** approve v3 or not (`python -m app.skills approve reference-convention 3 --by <name>`;
 v2 stays active until then); whether routing all short checks to a person is acceptable, or the Verified
 budget (2 queries) should rise, which would be a TRAIN-side change followed by a new calibration.
 
 **Spend for D29:** $0.47 EVAL rerun + $0.39 agent test = $0.86; calibration $0.
+
+## D30: Decisions after D29 (2026-12-20)
+
+User decisions:
+- **Skill v3 approved and active** (`reference-convention` v3, approved by Suren). It replaces v2 for live
+  runs. The saved demo run (`data/saved_run/`) was recorded with v2 and is replayed unchanged.
+- **Threshold kept** at 0.8438 on the D29 routing score. **Escalating every 2-query short check to a person
+  is accepted for now.**
+- **Official results stay D28, commit b18c2b1.** D29's EVAL numbers are labelled "follow-up check after
+  seeing EVAL" in DECISIONS, the report (`data/stage_d/summary.json` -> `d29.label`), and the demo panel.
+  The D28 numbers in `summary.json` are unchanged from b18c2b1 (checked field by field).
+- **No more model spend** on this project. Stage D total: $5.49 (D28) + $0.86 (D29) = about $6.35 estimated.
+
+**Future work** (also in README):
+- **Bigger Verified budget, then recalibrate.** Give Verified items more than 2 queries so a MATCH answer is
+  backed by a full check, rerun calibration on fresh TRAIN cases, and only then evaluate once more on a
+  new EVAL sample. This is the fix for routing every short check to a person.
+- Hand-grade the 20 judge explanations (`output/stage_d/judge_handgrade.csv`) to measure judge agreement.
+- Run v3 on MATCH and the other types (D29 only reran 3 types) in that next evaluation.
+- Repeat runs to measure run-to-run noise (the ReconEval card warns single-run R_w margins under ~0.08 are noise).

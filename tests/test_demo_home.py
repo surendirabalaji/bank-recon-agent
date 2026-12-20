@@ -88,3 +88,10 @@ def test_review_queue_still_never_reads_the_answer_key():
 def test_learning_step_shows_the_stage_d_table(client):
     html = client.get("/?step=learning").get_data(as_text=True)
     assert "Rules-only bot" in html and "Severity-weighted recall R_w" in html and "0.667" in html
+
+
+def test_follow_up_numbers_are_labelled_apart_from_the_official_results(client):
+    html = client.get("/?step=learning").get_data(as_text=True)
+    assert "Official results" in html and "b18c2b1" in html
+    assert "Follow-up check after seeing EVAL" in html and "not official results" in html
+    assert html.index("Official results") < html.index("Follow-up check after seeing EVAL")

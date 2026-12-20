@@ -1,5 +1,6 @@
 {
   "decision": "D28",
+  "official": "D28, commit b18c2b1",
   "model": "gpt-6.2-sol",
   "threshold": 1.0,
   "calibration": {
@@ -635,6 +636,7 @@
   },
   "spent_usd": 5.4906,
   "d29": {
+    "label": "follow-up check after seeing EVAL (official results: D28, commit b18c2b1)",
     "threshold": 0.8438,
     "calibration": {
       "cases": 100,

@@ -39,6 +39,11 @@ def score_routed(r, threshold):
     return a
 
 
+# D29 was designed after the D28 EVAL results were seen, so its EVAL numbers are not official results.
+FOLLOW_UP = "follow-up check after seeing EVAL (official results: D28, commit b18c2b1)"
+OFFICIAL = "D28, commit b18c2b1"
+
+
 def d29(out, w, eval_counts, paired, pop):
     """Score routing on all saved EVAL runs, and skill v3 vs v2 vs none on the rerun types."""
     cal = json.loads((out / "calibration_score.json").read_text())
@@ -67,7 +72,7 @@ def d29(out, w, eval_counts, paired, pop):
     spliced_metrics = {m: v for m, v in with_intervals(spliced, pop).items()
                        if m in ("verdict_accuracy", "type_accuracy", "r_w", "flag_precision")}
     v3_routed = [r["answer"] for r in v3.values()]
-    return {"threshold": threshold, "calibration": cal, "eval_routed_by_score": routed,
+    return {"label": FOLLOW_UP, "threshold": threshold, "calibration": cal, "eval_routed_by_score": routed,
             "rerun": {"cases": len(v3), "paired_with_d28": len(tasks), "types": types, "by_type": by_type,
                       "cost_usd": round(sum(r["cost_usd"] for r in v3.values()), 4),
                       "escalated_below_threshold": sum(a["escalation_reason"] == "below_threshold" for a in v3_routed),
@@ -146,7 +151,7 @@ def build(out, weights, eval_counts, spent_usd):
     first = next(iter(paired.values()))["skills"] if paired else {}
     d29_section = d29(out, w, eval_counts, paired, pop) if (out / "calibration_score.json").exists() else None
     summary = {
-        "decision": "D28", "model": first.get("model"), "threshold": first.get("threshold"),
+        "decision": "D28", "official": OFFICIAL, "model": first.get("model"), "threshold": first.get("threshold"),
         "calibration": calibration,
         "sample": {"split": "eval", "cases_paired": len(paired), "per_type": dict(sample_counts),
                    "runs_recorded": len(runs), "weighted_to": "EVAL type mix (800)"},
@@ -234,7 +239,8 @@ def markdown(s):
 
 
 def markdown_d29(d):
-    lines = [f"## D29: routing score threshold {d['threshold']} applied to the saved EVAL runs (Python only)", "",
+    lines = [f"## D29, {d['label']}", "",
+             f"Routing score threshold {d['threshold']} (TRAIN) applied to the saved EVAL runs (Python only).", "",
              "| Metric | Agent + skill v2 | Agent, no skill |", "|---|---|---|"]
     for m in d["eval_routed_by_score"]["skills"]:
         lines.append(f"| {LABELS[m]} | {fmt(m, d['eval_routed_by_score']['skills'][m])} | "
