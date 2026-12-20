@@ -63,7 +63,7 @@ python -m app.bank reset  # clean state: deletes output/bot_results.json
 robot --outputdir output bot/reconcile.robot   # the rule-based bot (site must be running);
                                                # HEADLESS=false to watch, BASE_URL=... for another server
 
-python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004] [--no-skills]
+python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004] [--no-skills] [--cap USD]
                           # investigator on every item (needs OPENAI_API_KEY in .env and
                           # output/bot_results.json); writes output/agent_results.json + agent_trace.jsonl
 python -m app.agent.report [--scratchpad L-004] [--compare A.json B.json ...]

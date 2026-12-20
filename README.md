@@ -108,7 +108,10 @@ These were designed after the official numbers above were known, so they are ind
   for now.
 - Skill `reference-convention` **v3** is active (approved by a person). `approve` requires the held-out
   Python tests and a held-out agent test: with vs without the skill, no flagged case may turn into MATCH.
-- The saved demo run was recorded with skill v2 and the old routing, and is replayed as recorded.
+- The saved demo run (`data/saved_run/agent_results.json`) was recorded with v3 and score routing (D31):
+  all 13 items are classified right, and 6 go to a person: the 5 Verified short checks (including L-004
+  and L-008) and L-005 (AMOUNT_MISMATCH, by policy). The earlier v2 recording is kept as
+  `agent_results.v2.json`.
 
 ## Limitations
 

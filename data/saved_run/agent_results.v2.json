@@ -1,0 +1,2568 @@
+[
+  {
+    "ledger_id": "L-001",
+    "rpa_status": "Verified",
+    "snapshot": "output/snapshots/L-001.sqlite",
+    "latency_s": 7.377,
+    "answer": {
+      "verdict": "MATCH",
+      "exception_type": null,
+      "matched_bank_ids": [
+        "B-854"
+      ],
+      "confidence": 0.99,
+      "reason": "B-854 matches L-001 on beneficiary, value date, account, and currency. The bank-minus-ledger amount difference is 0.00 USD. The CP-PAY reference shares identifier 003049 with the ledger reference, which is the normal settlement convention. No duplicate of that identifier was found in the snapshot.",
+      "evidence_row_ids": [
+        "L-001",
+        "B-854"
+      ],
+      "missing_evidence": [],
+      "resolution": "auto-adjust",
+      "proposed_resolution": "auto-adjust",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-854",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-001",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "Bank amount minus ledger amount."
+      }
+    ],
+    "raw_reason": "B-854 matches L-001 on beneficiary, value date, account, and currency. The bank-minus-ledger amount difference is {check_1}. The CP-PAY reference shares identifier 003049 with the ledger reference, which is the normal settlement convention. No duplicate of that identifier was found in the snapshot.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 1,
+    "budget": 2,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-854",
+            "signal": "CP_SHARED_IDENTIFIER",
+            "meaning": "The statement uses a recognized CP-prefixed reference with the same six-digit identifier as the ledger. This is the normal settlement reference relationship, whether or not the REF, PAY, or INS component changes. It supports linkage but does not establish an overall match or rule out unrelated data problems.",
+            "suggests": null
+          },
+          {
+            "bank_id": "B-189",
+            "signal": "DIFFERENT_IDENTIFIER",
+            "meaning": "The statement has a recognized reference format but a different numeric identifier. The reference does not establish linkage to the target ledger row and does not by itself prove a data problem.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "The exact-amount row and any rows sharing the target identifier or beneficiary will reveal whether the payment agrees on beneficiary, value date, and reference.",
+        "sql": "SELECT 'bank' AS source,id,date,description AS detail,amount,currency,account FROM bank WHERE id IN (?,?) OR CAST(amount AS REAL)=CAST(? AS REAL) OR description LIKE ? OR description LIKE ? UNION ALL SELECT 'ledger',id,date,reference || ' / ' || counterparty,amount,currency,account FROM ledger WHERE id=? OR reference LIKE ? OR CAST(amount AS REAL)=CAST(? AS REAL) UNION ALL SELECT 'history',id,date,reference,NULL,NULL,NULL FROM ledger_history WHERE reference LIKE ?",
+        "params": [
+          "B-854",
+          "B-189",
+          "87049.34",
+          "%003049%",
+          "%ATLAS%",
+          "L-001",
+          "%003049%",
+          "87049.34",
+          "%003049%"
+        ],
+        "returned_row_ids": [
+          "B-189",
+          "B-854",
+          "L-001"
+        ],
+        "outcome": "3 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1567,
+          "cached_input_tokens": 0,
+          "output_tokens": 201,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 3.383,
+        "cost_usd": 0.005144
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1976,
+          "cached_input_tokens": 1081,
+          "output_tokens": 250,
+          "reasoning_tokens": 11
+        },
+        "latency_s": 3.991,
+        "cost_usd": 0.004398
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-002",
+    "rpa_status": "Verified",
+    "snapshot": "output/snapshots/L-002.sqlite",
+    "latency_s": 6.908,
+    "answer": {
+      "verdict": "MATCH",
+      "exception_type": null,
+      "matched_bank_ids": [
+        "B-204"
+      ],
+      "confidence": 0.999,
+      "reason": "B-204 matches the beneficiary, value date, currency, and account. The bank amount minus the ledger amount is 0.00 USD. The bank reference uses the expected counterparty format and shares the ledger's payment identifier. No other bank row, current ledger row, or historical ledger reference in the snapshot uses that identifier.",
+      "evidence_row_ids": [
+        "L-002",
+        "B-204"
+      ],
+      "missing_evidence": [],
+      "resolution": "auto-adjust",
+      "proposed_resolution": "auto-adjust",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-204",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-002",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "Bank settlement amount minus ledger amount."
+      }
+    ],
+    "raw_reason": "B-204 matches the beneficiary, value date, currency, and account. The bank amount minus the ledger amount is {check_1}. The bank reference uses the expected counterparty format and shares the ledger's payment identifier. No other bank row, current ledger row, or historical ledger reference in the snapshot uses that identifier.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 2,
+    "budget": 2,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-303",
+            "signal": "DIFFERENT_IDENTIFIER",
+            "meaning": "The statement has a recognized reference format but a different numeric identifier. The reference does not establish linkage to the target ledger row and does not by itself prove a data problem.",
+            "suggests": null
+          },
+          {
+            "bank_id": "B-204",
+            "signal": "CP_SHARED_IDENTIFIER",
+            "meaning": "The statement uses a recognized CP-prefixed reference with the same six-digit identifier as the ledger. This is the normal settlement reference relationship, whether or not the REF, PAY, or INS component changes. It supports linkage but does not establish an overall match or rule out unrelated data problems.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "The shared identifier identifies the likely settlement, while the exact-amount row may be unrelated or expose another discrepancy.",
+        "sql": "SELECT id,date,description,amount,currency,account FROM bank WHERE id IN (?,?) OR description LIKE ? OR CAST(amount AS REAL)=CAST(? AS REAL) ORDER BY date,id",
+        "params": [
+          "B-303",
+          "B-204",
+          "%000564%",
+          "5013.16"
+        ],
+        "returned_row_ids": [
+          "B-204",
+          "B-303"
+        ],
+        "outcome": "2 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "The target is the only nearby or historical ledger row using this payment identifier.",
+        "sql": "SELECT id,date,reference FROM ledger WHERE id=? OR reference LIKE ? UNION ALL SELECT id,date,reference FROM ledger_history WHERE reference LIKE ?",
+        "params": [
+          "L-002",
+          "%000564%",
+          "%000564%"
+        ],
+        "returned_row_ids": [
+          "L-002"
+        ],
+        "outcome": "1 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1566,
+          "cached_input_tokens": 0,
+          "output_tokens": 100,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.989,
+        "cost_usd": 0.004132
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1820,
+          "cached_input_tokens": 1080,
+          "output_tokens": 80,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.636,
+        "cost_usd": 0.002388
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1968,
+          "cached_input_tokens": 1262,
+          "output_tokens": 239,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 3.273,
+        "cost_usd": 0.003928
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-003",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-003.sqlite",
+    "latency_s": 17.721,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "FX_CONVERSION_ERROR",
+      "matched_bank_ids": [
+        "B-792"
+      ],
+      "confidence": 0.96,
+      "reason": "B-792 is linked to L-003 by the shared settlement identifier 000102 and the matching beneficiary, date, and account. The ledger is in USD and the bank posting is in GBP. The amounts imply 0.9369 GBP/USD, but the ledger FX rate is blank and the snapshot has no bank conversion details. The payment link is established; whether the bank applied the correct rate is not.",
+      "evidence_row_ids": [
+        "L-003",
+        "B-792"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Bank FX confirmation or settlement advice showing the applied GBP-per-USD rate, original USD amount, and any separately assessed fees.",
+          "blocking": false
+        }
+      ],
+      "resolution": "rebook",
+      "proposed_resolution": "rebook",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.9369240159062479",
+        "currency": "GBP/USD",
+        "operation": "divide",
+        "operands": [
+          {
+            "row_id": "B-792",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-003",
+            "field": "amount",
+            "sign": "+"
+          }
+        ],
+        "claimed_result": "0.9369240159062479",
+        "description": "Implied GBP per USD from the bank posting divided by the ledger amount; not a verified applied rate."
+      }
+    ],
+    "raw_reason": "B-792 is linked to L-003 by the shared settlement identifier 000102 and the matching beneficiary, date, and account. The ledger is in USD and the bank posting is in GBP. The amounts imply {check_1}, but the ledger FX rate is blank and the snapshot has no bank conversion details. The payment link is established; whether the bank applied the correct rate is not.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 7,
+    "budget": 8,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-127",
+            "signal": "DIFFERENT_IDENTIFIER",
+            "meaning": "The statement has a recognized reference format but a different numeric identifier. The reference does not establish linkage to the target ledger row and does not by itself prove a data problem.",
+            "suggests": null
+          },
+          {
+            "bank_id": "B-792",
+            "signal": "CP_SHARED_IDENTIFIER",
+            "meaning": "The statement uses a recognized CP-prefixed reference with the same six-digit identifier as the ledger. This is the normal settlement reference relationship, whether or not the REF, PAY, or INS component changes. It supports linkage but does not establish an overall match or rule out unrelated data problems.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "Inspect the known reference candidates, exact-amount rows, and other bank rows sharing the target identifier or beneficiary.",
+        "sql": "SELECT * FROM bank WHERE id IN (?,?) OR ABS(CAST(amount AS REAL)-?)<0.005 OR description LIKE ? OR upper(description) LIKE ? ORDER BY date,id",
+        "params": [
+          "B-127",
+          "B-792",
+          104187.99,
+          "%000102%",
+          "%HELIOS%"
+        ],
+        "returned_row_ids": [
+          "B-127",
+          "B-792"
+        ],
+        "outcome": "2 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "Determine whether neighboring ledger rows reveal how FX is recorded and whether this reference has a duplicate or historical reuse.",
+        "sql": "SELECT * FROM ledger WHERE id=? OR reference LIKE ? OR upper(counterparty) LIKE ? OR date BETWEEN ? AND ? ORDER BY date,id",
+        "params": [
+          "L-003",
+          "%000102%",
+          "%HELIOS%",
+          "2026-05-16",
+          "2026-05-20"
+        ],
+        "returned_row_ids": [
+          "L-003"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "Check nearby bank postings for a second settlement, fee, reversal, or adjacent record that might explain the currency and amount difference.",
+        "sql": "SELECT * FROM bank WHERE date BETWEEN ? AND ? OR ABS(ABS(CAST(amount AS REAL))-?)<0.005 OR ABS(ABS(CAST(amount AS REAL))-?)<0.005 ORDER BY date,id",
+        "params": [
+          "2026-05-16",
+          "2026-05-20",
+          97616.23,
+          6571.76
+        ],
+        "returned_row_ids": [
+          "B-792"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 4,
+        "hypothesis": "Check whether the target identifier appeared in earlier ledger entries, which could make the settlement reference ambiguous.",
+        "sql": "SELECT * FROM ledger_history WHERE reference LIKE ?",
+        "params": [
+          "%000102%"
+        ],
+        "returned_row_ids": [],
+        "outcome": "0 rows"
+      },
+      {
+        "step": 5,
+        "hypothesis": "Look for an explicit FX rate, conversion or charge notation, and other GBP records that could corroborate the settlement treatment.",
+        "sql": "SELECT id,date,description,amount,currency,account FROM bank WHERE currency=? OR upper(description) LIKE ? OR upper(description) LIKE ? OR upper(description) LIKE ? OR upper(description) LIKE ? ORDER BY date,id LIMIT 40",
+        "params": [
+          "GBP",
+          "%FX%",
+          "%CONVERSION%",
+          "%FEE%",
+          "%CHARGE%"
+        ],
+        "returned_row_ids": [
+          "B-792"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 6,
+        "hypothesis": "Check whether other ledger rows have a populated FX rate or could pair with the target settlement under the same account.",
+        "sql": "SELECT * FROM ledger ORDER BY date,id LIMIT 40",
+        "params": [],
+        "returned_row_ids": [
+          "L-003"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 7,
+        "hypothesis": "Quantify the implied GBP-per-USD conversion for the linked posting without assuming it is the applied rate.",
+        "sql": "SELECT l.id AS ledger_id,b.id AS bank_id,CAST(b.amount AS REAL)/CAST(l.amount AS REAL) AS implied_gbp_per_usd FROM ledger l CROSS JOIN bank b WHERE l.id=? AND b.id=?",
+        "params": [
+          "L-003",
+          "B-792"
+        ],
+        "returned_row_ids": [
+          "B-792",
+          "L-003"
+        ],
+        "outcome": "1 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1558,
+          "cached_input_tokens": 0,
+          "output_tokens": 104,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 2.167,
+        "cost_usd": 0.004156
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1815,
+          "cached_input_tokens": 1072,
+          "output_tokens": 101,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 2.123,
+        "cost_usd": 0.002603
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2025,
+          "cached_input_tokens": 1329,
+          "output_tokens": 115,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 2.057,
+        "cost_usd": 0.002675
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2244,
+          "cached_input_tokens": 1539,
+          "output_tokens": 56,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.388,
+        "cost_usd": 0.002124
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2347,
+          "cached_input_tokens": 1758,
+          "output_tokens": 115,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 2.067,
+        "cost_usd": 0.002504
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2566,
+          "cached_input_tokens": 1861,
+          "output_tokens": 56,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.408,
+        "cost_usd": 0.002156
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2731,
+          "cached_input_tokens": 2080,
+          "output_tokens": 110,
+          "reasoning_tokens": 10
+        },
+        "latency_s": 1.975,
+        "cost_usd": 0.00261
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2915,
+          "cached_input_tokens": 2245,
+          "output_tokens": 339,
+          "reasoning_tokens": 17
+        },
+        "latency_s": 4.508,
+        "cost_usd": 0.004954
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-004",
+    "rpa_status": "Verified",
+    "snapshot": "output/snapshots/L-004.sqlite",
+    "latency_s": 8.586,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "DUPLICATE",
+      "matched_bank_ids": [
+        "B-858"
+      ],
+      "confidence": 0.98,
+      "reason": "B-858 agrees with L-004 on beneficiary, value date, account, and currency, with an amount difference of 0.00 USD. It echoes the full ledger reference OUR-PAY-003758 instead of supplying a counterparty settlement reference. Under the reviewed reference convention, this is a duplicate-reference exception even though only one bank row carries the identifier. B-617 has a different identifier and is not linked.",
+      "evidence_row_ids": [
+        "L-004",
+        "B-858",
+        "B-617"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Original bank payment message to confirm how the ledger reference came to appear on the statement.",
+          "blocking": false
+        }
+      ],
+      "resolution": "auto-adjust",
+      "proposed_resolution": "auto-adjust",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-858",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-004",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "B-858 statement amount less L-004 ledger amount."
+      }
+    ],
+    "raw_reason": "B-858 agrees with L-004 on beneficiary, value date, account, and currency, with an amount difference of {check_1}. It echoes the full ledger reference OUR-PAY-003758 instead of supplying a counterparty settlement reference. Under the reviewed reference convention, this is a duplicate-reference exception even though only one bank row carries the identifier. B-617 has a different identifier and is not linked.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 2,
+    "budget": 2,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-858",
+            "signal": "EXACT_OUR_REFERENCE_ECHO",
+            "meaning": "The statement repeats the complete OUR-prefixed ledger reference rather than supplying a counterparty reference. Under the reviewed reference convention, this is the duplicate pattern, even when only one bank row is present.",
+            "suggests": "DUPLICATE"
+          },
+          {
+            "bank_id": "B-617",
+            "signal": "DIFFERENT_IDENTIFIER",
+            "meaning": "The statement has a recognized reference format but a different numeric identifier. The reference does not establish linkage to the target ledger row and does not by itself prove a data problem.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "The flagged exact reference echo is the unique amount match, and its statement fields distinguish it from the other candidate.",
+        "sql": "SELECT b.*, l.id AS ledger_id,l.date AS ledger_date,l.counterparty,l.reference,l.amount AS ledger_amount,l.currency AS ledger_currency FROM bank b CROSS JOIN ledger l WHERE l.id=? AND (b.id IN (?,?) OR CAST(b.amount AS REAL)=CAST(l.amount AS REAL) OR instr(b.description,?)>0) ORDER BY b.id",
+        "params": [
+          "L-004",
+          "B-858",
+          "B-617",
+          "003758"
+        ],
+        "returned_row_ids": [
+          "B-617",
+          "B-858",
+          "L-004"
+        ],
+        "outcome": "2 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "No other ledger row or historical reference repeats the target identifier, and there is no separate counterparty-reference settlement carrying that identifier in the visible bank rows.",
+        "sql": "SELECT 'ledger' AS source,id,date,reference AS ref FROM ledger WHERE instr(upper(reference),?)>0 UNION ALL SELECT 'history',id,date,reference FROM ledger_history WHERE instr(upper(reference),?)>0 UNION ALL SELECT 'bank',id,date,description FROM bank WHERE instr(upper(description),?)>0",
+        "params": [
+          "003758",
+          "003758",
+          "003758"
+        ],
+        "returned_row_ids": [
+          "B-858",
+          "L-004"
+        ],
+        "outcome": "2 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1562,
+          "cached_input_tokens": 0,
+          "output_tokens": 132,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 2.224,
+        "cost_usd": 0.004444
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1956,
+          "cached_input_tokens": 1076,
+          "output_tokens": 128,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 2.253,
+        "cost_usd": 0.003148
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2198,
+          "cached_input_tokens": 1398,
+          "output_tokens": 307,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 4.101,
+        "cost_usd": 0.00481
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-005",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-005.sqlite",
+    "latency_s": 11.156,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "AMOUNT_MISMATCH",
+      "matched_bank_ids": [
+        "B-658"
+      ],
+      "confidence": 0.99,
+      "reason": "B-658 links to L-005 through the shared settlement identifier 001875 and the matching beneficiary, account, date, and currency. The bank amount exceeds the ledger amount by 48,625.03 USD. No other bank or ledger row in the snapshot explains the difference.",
+      "evidence_row_ids": [
+        "L-005",
+        "B-658"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Bank payment advice or an underlying payment instruction explaining why the posted amount differs from the ledger amount.",
+          "blocking": false
+        }
+      ],
+      "resolution": "escalate",
+      "proposed_resolution": "escalate",
+      "escalation_reason": "policy"
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "48625.03",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-658",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-005",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "48625.03",
+        "description": "Bank statement amount minus ledger amount."
+      }
+    ],
+    "raw_reason": "B-658 links to L-005 through the shared settlement identifier 001875 and the matching beneficiary, account, date, and currency. The bank amount exceeds the ledger amount by {check_1}. No other bank or ledger row in the snapshot explains the difference.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 4,
+    "budget": 8,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-658",
+            "signal": "CP_SHARED_IDENTIFIER",
+            "meaning": "The statement uses a recognized CP-prefixed reference with the same six-digit identifier as the ledger. This is the normal settlement reference relationship, whether or not the REF, PAY, or INS component changes. It supports linkage but does not establish an overall match or rule out unrelated data problems.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "The reference-linked candidate or other nearby statement entries will show how the ledger payment settled.",
+        "sql": "SELECT * FROM bank WHERE id=? OR description LIKE ? OR description LIKE ? OR date BETWEEN ? AND ? OR ABS(CAST(amount AS REAL)-?)<1000 ORDER BY date,id",
+        "params": [
+          "B-658",
+          "%001875%",
+          "%GLOBAL BANKING SERVICES%",
+          "2026-07-08",
+          "2026-07-14",
+          974577.67
+        ],
+        "returned_row_ids": [
+          "B-658"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "Another ledger entry may explain the excess as a combined payment or reveal a duplicated reference.",
+        "sql": "SELECT * FROM ledger WHERE id=? OR reference LIKE ? OR counterparty LIKE ? OR ABS(CAST(amount AS REAL)-?)<1000 OR date BETWEEN ? AND ? ORDER BY date,id",
+        "params": [
+          "L-005",
+          "%001875%",
+          "%GLOBAL BANKING SERVICES%",
+          48625.03,
+          "2026-07-08",
+          "2026-07-14"
+        ],
+        "returned_row_ids": [
+          "L-005"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "A separate debit, credit, fee or FX row may explain the difference, or the snapshot may contain no other rows.",
+        "sql": "SELECT 'bank' AS source, COUNT(*) AS n, GROUP_CONCAT(currency) AS currencies FROM bank UNION ALL SELECT 'ledger',COUNT(*),GROUP_CONCAT(currency) FROM ledger UNION ALL SELECT 'history',COUNT(*),NULL FROM ledger_history",
+        "params": [],
+        "returned_row_ids": [],
+        "outcome": "3 rows"
+      },
+      {
+        "step": 4,
+        "hypothesis": "The sole history row may show prior use of the identifier and weaken the proposed link.",
+        "sql": "SELECT id,date,reference FROM ledger_history",
+        "params": [],
+        "returned_row_ids": [
+          "L-003"
+        ],
+        "outcome": "1 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1515,
+          "cached_input_tokens": 0,
+          "output_tokens": 111,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.992,
+        "cost_usd": 0.00414
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1731,
+          "cached_input_tokens": 1029,
+          "output_tokens": 112,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.786,
+        "cost_usd": 0.002627
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1951,
+          "cached_input_tokens": 1245,
+          "output_tokens": 97,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.726,
+        "cost_usd": 0.002507
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2121,
+          "cached_input_tokens": 1465,
+          "output_tokens": 48,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.541,
+        "cost_usd": 0.001938
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2237,
+          "cached_input_tokens": 1635,
+          "output_tokens": 299,
+          "reasoning_tokens": 26
+        },
+        "latency_s": 4.092,
+        "cost_usd": 0.004358
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-006",
+    "rpa_status": "Verified",
+    "snapshot": "output/snapshots/L-006.sqlite",
+    "latency_s": 7.654,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "VALUE_DATE_MISMATCH",
+      "matched_bank_ids": [
+        "B-189"
+      ],
+      "confidence": 0.99,
+      "reason": "B-189 is dated 2025-09-20, one day after L-006 on 2025-09-19. The beneficiary, account, and currency agree, and the bank-minus-ledger amount difference is 0.00 USD. The bank reference CP-REF-002065 shares the ledger reference's identifier under the normal settlement convention, and no duplicate reference was found in the snapshot.",
+      "evidence_row_ids": [
+        "L-006",
+        "B-189"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Bank settlement advice confirming the value date and explaining the one-day difference.",
+          "blocking": false
+        }
+      ],
+      "resolution": "auto-adjust",
+      "proposed_resolution": "auto-adjust",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-189",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-006",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "Bank amount minus ledger amount."
+      }
+    ],
+    "raw_reason": "B-189 is dated 2025-09-20, one day after L-006 on 2025-09-19. The beneficiary, account, and currency agree, and the bank-minus-ledger amount difference is {check_1}. The bank reference CP-REF-002065 shares the ledger reference's identifier under the normal settlement convention, and no duplicate reference was found in the snapshot.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 2,
+    "budget": 2,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-854",
+            "signal": "DIFFERENT_IDENTIFIER",
+            "meaning": "The statement has a recognized reference format but a different numeric identifier. The reference does not establish linkage to the target ledger row and does not by itself prove a data problem.",
+            "suggests": null
+          },
+          {
+            "bank_id": "B-189",
+            "signal": "CP_SHARED_IDENTIFIER",
+            "meaning": "The statement uses a recognized CP-prefixed reference with the same six-digit identifier as the ledger. This is the normal settlement reference relationship, whether or not the REF, PAY, or INS component changes. It supports linkage but does not establish an overall match or rule out unrelated data problems.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "The true settlement is the same-identifier bank row, and comparing it with the exact-amount candidate and nearby beneficiary rows will reveal any discrepancy.",
+        "sql": "SELECT * FROM bank WHERE id IN (?,?) OR description LIKE ? OR description LIKE ? OR CAST(amount AS REAL)=? ORDER BY date,id",
+        "params": [
+          "B-189",
+          "B-854",
+          "%002065%",
+          "%ACME CORPORATION%",
+          18766.17
+        ],
+        "returned_row_ids": [
+          "B-189",
+          "B-854"
+        ],
+        "outcome": "2 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "The linked payment has a date mismatch rather than a duplicate ledger reference, which can be checked against current and historical ledger entries.",
+        "sql": "SELECT 'ledger' AS source,id,date,reference,amount,currency,counterparty FROM ledger WHERE id=? OR reference LIKE ? UNION ALL SELECT 'history',id,date,reference,NULL,NULL,NULL FROM ledger_history WHERE reference LIKE ?",
+        "params": [
+          "L-006",
+          "%002065%",
+          "%002065%"
+        ],
+        "returned_row_ids": [
+          "L-006"
+        ],
+        "outcome": "1 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1566,
+          "cached_input_tokens": 0,
+          "output_tokens": 103,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.729,
+        "cost_usd": 0.004162
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1822,
+          "cached_input_tokens": 1080,
+          "output_tokens": 108,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.879,
+        "cost_usd": 0.002672
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2029,
+          "cached_input_tokens": 1264,
+          "output_tokens": 292,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 4.034,
+        "cost_usd": 0.004576
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-007",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-007.sqlite",
+    "latency_s": 11.24,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "MISSING_MESSAGE",
+      "matched_bank_ids": [],
+      "confidence": 0.99,
+      "reason": "The snapshot contains no bank entry that can be linked to L-007. B-716 is the only statement row. It shares the account and currency, but it posted 20 days later, names GLOBAL BANKING SERVICES rather than NORDWIND LOGISTICS GMBH, and carries a different reference identifier. Its amount exceeds the ledger amount by 608,093.19 USD. The snapshot has no additional bank or ledger rows to support a split or combined payment.",
+      "evidence_row_ids": [
+        "L-007",
+        "B-716"
+      ],
+      "missing_evidence": [
+        {
+          "item": "A bank posting or payment confirmation that links the ledger reference to a bank transaction.",
+          "blocking": true
+        }
+      ],
+      "resolution": "flag-review",
+      "proposed_resolution": "flag-review",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "608093.19",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-716",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-007",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "608093.19",
+        "description": "Amount on the only bank row minus the target ledger amount."
+      }
+    ],
+    "raw_reason": "The snapshot contains no bank entry that can be linked to L-007. B-716 is the only statement row. It shares the account and currency, but it posted 20 days later, names GLOBAL BANKING SERVICES rather than NORDWIND LOGISTICS GMBH, and carries a different reference identifier. Its amount exceeds the ledger amount by {check_1}. The snapshot has no additional bank or ledger rows to support a split or combined payment.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 4,
+    "budget": 8,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-716",
+            "signal": "DIFFERENT_IDENTIFIER",
+            "meaning": "The statement has a recognized reference format but a different numeric identifier. The reference does not establish linkage to the target ledger row and does not by itself prove a data problem.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "Candidate payments are likely to share the beneficiary, reference, exact amount, or posting window, and B-716 needs direct inspection.",
+        "sql": "SELECT * FROM bank WHERE id=? OR description LIKE ? OR description LIKE ? OR ABS(CAST(amount AS REAL)-?)<1000 OR date BETWEEN ? AND ? ORDER BY date,id",
+        "params": [
+          "B-716",
+          "%NORDWIND%",
+          "%1212%",
+          144638.53,
+          "2025-11-02",
+          "2025-11-07"
+        ],
+        "returned_row_ids": [
+          "B-716"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "The full ledger context may show nearby payments, duplicate references, or an aggregate that explains the absent direct statement hit.",
+        "sql": "SELECT * FROM ledger ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "L-007"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "The full bank snapshot will show whether any other bank rows could represent a delayed, split, converted, or corrupted payment.",
+        "sql": "SELECT * FROM bank ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "B-716"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 4,
+        "hypothesis": "Historical references may show that B-716\u2019s numeric identifier belongs to a different ledger entry or that the target reference was reused.",
+        "sql": "SELECT * FROM ledger_history WHERE reference LIKE ? OR reference LIKE ? ORDER BY date,id",
+        "params": [
+          "%000679%",
+          "%001212%"
+        ],
+        "returned_row_ids": [],
+        "outcome": "0 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1497,
+          "cached_input_tokens": 0,
+          "output_tokens": 120,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 2.367,
+        "cost_usd": 0.004194
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1721,
+          "cached_input_tokens": 0,
+          "output_tokens": 54,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.263,
+        "cost_usd": 0.003982
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1888,
+          "cached_input_tokens": 1235,
+          "output_tokens": 55,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.394,
+        "cost_usd": 0.001979
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2047,
+          "cached_input_tokens": 1402,
+          "output_tokens": 75,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.712,
+        "cost_usd": 0.00218
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2169,
+          "cached_input_tokens": 1561,
+          "output_tokens": 332,
+          "reasoning_tokens": 25
+        },
+        "latency_s": 4.486,
+        "cost_usd": 0.004692
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-008",
+    "rpa_status": "Verified",
+    "snapshot": "output/snapshots/L-008.sqlite",
+    "latency_s": 7.349,
+    "answer": {
+      "verdict": "MATCH",
+      "exception_type": null,
+      "matched_bank_ids": [
+        "B-532"
+      ],
+      "confidence": 0.99,
+      "reason": "B-532 agrees with L-008 on beneficiary, value date, currency, and account. The CP-prefixed bank reference shares the ledger reference\u2019s six-digit identifier and follows the normal settlement convention. No other bank row or ledger reference in the snapshot shares that identifier. The bank-minus-ledger difference is 0.00 USD.",
+      "evidence_row_ids": [
+        "L-008",
+        "B-532"
+      ],
+      "missing_evidence": [],
+      "resolution": "auto-adjust",
+      "proposed_resolution": "auto-adjust",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-532",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-008",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "Bank amount minus ledger amount."
+      }
+    ],
+    "raw_reason": "B-532 agrees with L-008 on beneficiary, value date, currency, and account. The CP-prefixed bank reference shares the ledger reference\u2019s six-digit identifier and follows the normal settlement convention. No other bank row or ledger reference in the snapshot shares that identifier. The bank-minus-ledger difference is {check_1}.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 1,
+    "budget": 2,
+    "skills": [
+      "reference-convention v2"
+    ],
+    "skill_evidence": [
+      {
+        "skill": "reference-convention v2",
+        "title": "Distinguish duplicate ledger-reference echoes from normal counterparty settlement references",
+        "rows": [
+          {
+            "bank_id": "B-532",
+            "signal": "CP_SHARED_IDENTIFIER",
+            "meaning": "The statement uses a recognized CP-prefixed reference with the same six-digit identifier as the ledger. This is the normal settlement reference relationship, whether or not the REF, PAY, or INS component changes. It supports linkage but does not establish an overall match or rule out unrelated data problems.",
+            "suggests": null
+          }
+        ],
+        "error": null
+      }
+    ],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "The exact-amount row and any rows sharing the payment identifier or beneficiary will show whether the settlement agrees or has a duplicate or field discrepancy.",
+        "sql": "WITH t AS (SELECT * FROM ledger WHERE id=?) SELECT 'ledger' AS source,id,date,counterparty AS details,reference,amount,currency,account FROM t UNION ALL SELECT 'bank',b.id,b.date,b.description,NULL,b.amount,b.currency,b.account FROM bank b CROSS JOIN t WHERE b.id=? OR CAST(b.amount AS REAL)=CAST(t.amount AS REAL) OR instr(upper(b.description),upper(t.counterparty))>0 OR instr(b.description,substr(t.reference,-6))>0 UNION ALL SELECT 'ledger',l.id,l.date,l.counterparty,l.reference,l.amount,l.currency,l.account FROM ledger l CROSS JOIN t WHERE l.id<>t.id AND (l.reference=t.reference OR instr(l.reference,substr(t.reference,-6))>0 OR CAST(l.amount AS REAL)=CAST(t.amount AS REAL)) UNION ALL SELECT 'history',h.id,h.date,NULL,h.reference,NULL,NULL,NULL FROM ledger_history h CROSS JOIN t WHERE instr(h.reference,substr(t.reference,-6))>0",
+        "params": [
+          "L-008",
+          "B-532"
+        ],
+        "returned_row_ids": [
+          "B-532",
+          "L-008"
+        ],
+        "outcome": "2 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1525,
+          "cached_input_tokens": 0,
+          "output_tokens": 264,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 3.609,
+        "cost_usd": 0.00569
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1957,
+          "cached_input_tokens": 1039,
+          "output_tokens": 281,
+          "reasoning_tokens": 39
+        },
+        "latency_s": 3.733,
+        "cost_usd": 0.00475
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-009",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-009.sqlite",
+    "latency_s": 12.14,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "FEE_DEDUCTION",
+      "matched_bank_ids": [
+        "B-132"
+      ],
+      "confidence": 0.85,
+      "reason": "B-132 is the only Client X wire in the snapshot. It posted one day after L-009 in the same currency and account. The bank credit minus the ledger amount is -15.00 USD, and no other bank row accounts for the shortfall. A deducted wire fee is the most likely explanation, but the statement does not identify a fee or quote Invoice 2041.",
+      "evidence_row_ids": [
+        "L-009",
+        "B-132"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Wire advice or bank fee detail confirming the invoice reference, gross payment, and any fee withheld.",
+          "blocking": false
+        }
+      ],
+      "resolution": "auto-adjust",
+      "proposed_resolution": "auto-adjust",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "-15.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-132",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-009",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "-15.00",
+        "description": "Bank credit minus ledger amount"
+      }
+    ],
+    "raw_reason": "B-132 is the only Client X wire in the snapshot. It posted one day after L-009 in the same currency and account. The bank credit minus the ledger amount is {check_1}, and no other bank row accounts for the shortfall. A deducted wire fee is the most likely explanation, but the statement does not identify a fee or quote Invoice 2041.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 5,
+    "budget": 8,
+    "skills": [],
+    "skill_evidence": [],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "Bank rows may share the invoice identifier, beneficiary, or posted amount with the target.",
+        "sql": "SELECT * FROM bank WHERE description LIKE ? OR description LIKE ? OR CAST(amount AS REAL)=? ORDER BY date,id",
+        "params": [
+          "%2041%",
+          "%Client X%",
+          5000
+        ],
+        "returned_row_ids": [
+          "B-132"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "Nearby ledger entries may show another Client X invoice, a separately booked fee, or other candidates for a combined payment.",
+        "sql": "SELECT * FROM ledger ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "L-009",
+          "L-010",
+          "L-011",
+          "L-012"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "Review the statement window for a fee entry, split remainder, alternative match, or a pattern of net wire receipts.",
+        "sql": "SELECT * FROM bank ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "B-130",
+          "B-132",
+          "B-195",
+          "B-323"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 4,
+        "hypothesis": "Historical references may show reuse of Invoice 2041 or a prior Client X entry that could make the wire attribution ambiguous.",
+        "sql": "SELECT id,date,reference FROM ledger_history WHERE reference LIKE ? OR reference LIKE ? ORDER BY date,id",
+        "params": [
+          "%2041%",
+          "%Client X%"
+        ],
+        "returned_row_ids": [],
+        "outcome": "0 rows"
+      },
+      {
+        "step": 5,
+        "hypothesis": "Earlier references without the exact invoice or client text could still document a recurring wire-fee pattern.",
+        "sql": "SELECT id,date,reference FROM ledger_history ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "L-001",
+          "L-006"
+        ],
+        "outcome": "2 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1393,
+          "cached_input_tokens": 0,
+          "output_tokens": 74,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.59,
+        "cost_usd": 0.003526
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1558,
+          "cached_input_tokens": 0,
+          "output_tokens": 54,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.321,
+        "cost_usd": 0.003656
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1832,
+          "cached_input_tokens": 1072,
+          "output_tokens": 54,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.373,
+        "cost_usd": 0.002167
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2094,
+          "cached_input_tokens": 1346,
+          "output_tokens": 77,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.644,
+        "cost_usd": 0.002401
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2218,
+          "cached_input_tokens": 1608,
+          "output_tokens": 114,
+          "reasoning_tokens": 58
+        },
+        "latency_s": 1.895,
+        "cost_usd": 0.002521
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2421,
+          "cached_input_tokens": 1732,
+          "output_tokens": 310,
+          "reasoning_tokens": 17
+        },
+        "latency_s": 4.301,
+        "cost_usd": 0.004651
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-010",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-010.sqlite",
+    "latency_s": 9.957,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "SPLIT_PAYMENT",
+      "matched_bank_ids": [
+        "B-130",
+        "B-195"
+      ],
+      "confidence": 0.99,
+      "reason": "The bank labels the two Beta Corp credits as installments 1/2 and 2/2. Both posted shortly after the ledger date and match the ledger account and currency. Together they reconcile to L-010 with a difference of 0.00 USD. Neither bank description includes Invoice 2042, but the installment labels and the absence of a competing Beta Corp entry in the snapshot support the link.",
+      "evidence_row_ids": [
+        "L-010",
+        "B-130",
+        "B-195"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Remittance advice explicitly linking both installments to Invoice 2042.",
+          "blocking": false
+        }
+      ],
+      "resolution": "flag-review",
+      "proposed_resolution": "flag-review",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-130",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "B-195",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-010",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "Combined bank installments less the target ledger amount."
+      }
+    ],
+    "raw_reason": "The bank labels the two Beta Corp credits as installments 1/2 and 2/2. Both posted shortly after the ledger date and match the ledger account and currency. Together they reconcile to L-010 with a difference of {check_1}. Neither bank description includes Invoice 2042, but the installment labels and the absence of a competing Beta Corp entry in the snapshot support the link.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 4,
+    "budget": 8,
+    "skills": [],
+    "skill_evidence": [],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "Bank rows with the invoice, beneficiary, or exact amount may identify the payment or competing candidates.",
+        "sql": "SELECT * FROM bank WHERE description LIKE ? OR description LIKE ? OR CAST(amount AS REAL)=? ORDER BY date,id",
+        "params": [
+          "%2042%",
+          "%Beta%",
+          10000
+        ],
+        "returned_row_ids": [
+          "B-130",
+          "B-195"
+        ],
+        "outcome": "2 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "Nearby ledger rows may show another Beta invoice or same-sized obligations that compete with the proposed split.",
+        "sql": "SELECT * FROM ledger ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "L-009",
+          "L-010",
+          "L-011",
+          "L-012"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "The complete bank snapshot may reveal unlabeled competing credits, additional installments, reversals, or fees.",
+        "sql": "SELECT * FROM bank ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "B-130",
+          "B-132",
+          "B-195",
+          "B-323"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 4,
+        "hypothesis": "Earlier ledger references might show reuse of the invoice number or a competing reference associated with Beta.",
+        "sql": "SELECT * FROM ledger_history WHERE reference LIKE ? OR reference LIKE ? ORDER BY date,id",
+        "params": [
+          "%2042%",
+          "%Beta%"
+        ],
+        "returned_row_ids": [],
+        "outcome": "0 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1393,
+          "cached_input_tokens": 0,
+          "output_tokens": 75,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.519,
+        "cost_usd": 0.003536
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1606,
+          "cached_input_tokens": 0,
+          "output_tokens": 50,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.337,
+        "cost_usd": 0.003712
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1876,
+          "cached_input_tokens": 1120,
+          "output_tokens": 51,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.43,
+        "cost_usd": 0.002134
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2135,
+          "cached_input_tokens": 1390,
+          "output_tokens": 67,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.43,
+        "cost_usd": 0.002299
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2249,
+          "cached_input_tokens": 1649,
+          "output_tokens": 322,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 4.225,
+        "cost_usd": 0.004585
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-011",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-011.sqlite",
+    "latency_s": 10.411,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "COMBINED_PAYMENT",
+      "matched_bank_ids": [
+        "B-323"
+      ],
+      "confidence": 0.98,
+      "reason": "B-323 posted two days after the two Gamma LLC invoices, on the same account and in the same currency. It exceeds L-011 alone by 700.00 USD, but the difference is 0.00 USD after including L-012. The bank description names Gamma LLC but does not list either invoice.",
+      "evidence_row_ids": [
+        "L-011",
+        "L-012",
+        "B-323"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Remittance advice or bank payment detail confirming that B-323 covers Inv 101 and Inv 102.",
+          "blocking": false
+        }
+      ],
+      "resolution": "flag-review",
+      "proposed_resolution": "flag-review",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "700.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-323",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-011",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "700.00",
+        "description": "Bank posting less the target invoice alone."
+      },
+      {
+        "name": "check_2",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-323",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-011",
+            "field": "amount",
+            "sign": "-"
+          },
+          {
+            "row_id": "L-012",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "Bank posting less both Gamma LLC invoices."
+      }
+    ],
+    "raw_reason": "B-323 posted two days after the two Gamma LLC invoices, on the same account and in the same currency. It exceeds L-011 alone by {check_1}, but the difference is {check_2} after including L-012. The bank description names Gamma LLC but does not list either invoice.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 3,
+    "budget": 8,
+    "skills": [],
+    "skill_evidence": [],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "Nearby bank rows may link to the target through the invoice reference, beneficiary, or amount.",
+        "sql": "SELECT * FROM bank ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "B-130",
+          "B-132",
+          "B-195",
+          "B-323"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "B-323 may combine L-011 with nearby Gamma LLC ledger entries that sum to its posted amount.",
+        "sql": "SELECT * FROM ledger WHERE account = ? ORDER BY date,id",
+        "params": [
+          "CHASUS33XXX"
+        ],
+        "returned_row_ids": [
+          "L-009",
+          "L-010",
+          "L-011",
+          "L-012"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "Earlier uses of the Gamma invoice references could make the combined-payment inference less certain.",
+        "sql": "SELECT * FROM ledger_history WHERE LOWER(TRIM(reference)) IN (?, ?) ORDER BY date,id",
+        "params": [
+          "inv 101",
+          "inv 102"
+        ],
+        "returned_row_ids": [],
+        "outcome": "0 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1391,
+          "cached_input_tokens": 0,
+          "output_tokens": 49,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.295,
+        "cost_usd": 0.003272
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1648,
+          "cached_input_tokens": 0,
+          "output_tokens": 62,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.941,
+        "cost_usd": 0.003916
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1930,
+          "cached_input_tokens": 1162,
+          "output_tokens": 65,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.577,
+        "cost_usd": 0.002302
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2042,
+          "cached_input_tokens": 1444,
+          "output_tokens": 420,
+          "reasoning_tokens": 19
+        },
+        "latency_s": 5.584,
+        "cost_usd": 0.00554
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-012",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-012.sqlite",
+    "latency_s": 12.179,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "COMBINED_PAYMENT",
+      "matched_bank_ids": [
+        "B-323"
+      ],
+      "confidence": 0.99,
+      "reason": "B-323 is the only same-account, same-currency posting that can be allocated exactly to L-012 and one other ledger row. The statement names Gamma LLC, and both invoices were recorded for Gamma LLC on the same day, two days before the bank posting. After subtracting both invoices from the posting, the residual is 0.00 USD. No standalone posting matches L-012.",
+      "evidence_row_ids": [
+        "L-012",
+        "L-011",
+        "B-323"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Remittance advice explicitly listing Inv 101 and Inv 102 under B-323.",
+          "blocking": false
+        }
+      ],
+      "resolution": "flag-review",
+      "proposed_resolution": "flag-review",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "0.00",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "B-323",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "L-012",
+            "field": "amount",
+            "sign": "-"
+          },
+          {
+            "row_id": "L-011",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "0.00",
+        "description": "Bank posting less both Gamma LLC invoices."
+      }
+    ],
+    "raw_reason": "B-323 is the only same-account, same-currency posting that can be allocated exactly to L-012 and one other ledger row. The statement names Gamma LLC, and both invoices were recorded for Gamma LLC on the same day, two days before the bank posting. After subtracting both invoices from the posting, the residual is {check_1}. No standalone posting matches L-012.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 4,
+    "budget": 8,
+    "skills": [],
+    "skill_evidence": [],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "Nearby same-account bank rows may identify the payment by reference, beneficiary, amount, or a group of related entries.",
+        "sql": "SELECT * FROM bank WHERE account=? ORDER BY ABS(julianday(date)-julianday(?)), date, id LIMIT 100",
+        "params": [
+          "CHASUS33XXX",
+          "2026-03-10"
+        ],
+        "returned_row_ids": [
+          "B-130",
+          "B-132",
+          "B-195",
+          "B-323"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "The Gamma LLC bank posting may combine the target invoice with another Gamma LLC ledger item.",
+        "sql": "SELECT * FROM ledger WHERE account=? ORDER BY date,id",
+        "params": [
+          "CHASUS33XXX"
+        ],
+        "returned_row_ids": [
+          "L-009",
+          "L-010",
+          "L-011",
+          "L-012"
+        ],
+        "outcome": "4 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "Earlier ledger references may show reuse of the Gamma invoice identifiers and weaken the combined-payment interpretation.",
+        "sql": "SELECT * FROM ledger_history WHERE lower(reference) LIKE ? OR reference LIKE ? OR reference LIKE ? ORDER BY date,id",
+        "params": [
+          "%gamma%",
+          "%101%",
+          "%102%"
+        ],
+        "returned_row_ids": [],
+        "outcome": "0 rows"
+      },
+      {
+        "step": 4,
+        "hypothesis": "An exact solo posting or a competing two-invoice allocation involving the target would undermine the proposed combined payment.",
+        "sql": "WITH t AS (SELECT * FROM ledger WHERE id=?) SELECT b.id AS bank_id, l.id AS companion_id FROM t JOIN bank b ON b.account=t.account AND b.currency=t.currency LEFT JOIN ledger l ON l.id<>t.id AND l.account=t.account AND l.currency=t.currency AND CAST(l.amount AS REAL)=CAST(b.amount AS REAL)-CAST(t.amount AS REAL) WHERE CAST(b.amount AS REAL)=CAST(t.amount AS REAL) OR l.id IS NOT NULL ORDER BY b.id,l.id",
+        "params": [
+          "L-012"
+        ],
+        "returned_row_ids": [
+          "B-323",
+          "L-011"
+        ],
+        "outcome": "1 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1391,
+          "cached_input_tokens": 0,
+          "output_tokens": 85,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.893,
+        "cost_usd": 0.003632
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1684,
+          "cached_input_tokens": 0,
+          "output_tokens": 57,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.576,
+        "cost_usd": 0.003938
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1961,
+          "cached_input_tokens": 1198,
+          "output_tokens": 76,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.57,
+        "cost_usd": 0.002406
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2084,
+          "cached_input_tokens": 1475,
+          "output_tokens": 179,
+          "reasoning_tokens": 26
+        },
+        "latency_s": 2.958,
+        "cost_usd": 0.003155
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2320,
+          "cached_input_tokens": 1598,
+          "output_tokens": 319,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 4.165,
+        "cost_usd": 0.004794
+      }
+    ]
+  },
+  {
+    "ledger_id": "L-013",
+    "rpa_status": "Unverified",
+    "snapshot": "output/snapshots/L-013.sqlite",
+    "latency_s": 10.48,
+    "answer": {
+      "verdict": "EXCEPTION",
+      "exception_type": "FX_FEE",
+      "matched_bank_ids": [
+        "B-338"
+      ],
+      "confidence": 0.83,
+      "reason": "B-338 is the only plausible bank posting for L-013: it names Mueller GmbH, is marked FX, and debits the same USD account one day later. The bank debit exceeds the ledger debit by 6.75 USD, and no separate fee appears in the snapshot. An FX fee included in the debit is the closest classification, but the statement alone cannot distinguish a fee from a different applied exchange rate.",
+      "evidence_row_ids": [
+        "L-013",
+        "B-338"
+      ],
+      "missing_evidence": [
+        {
+          "item": "Bank FX confirmation showing the source principal, applied exchange rate, and any separately itemized fee.",
+          "blocking": false
+        }
+      ],
+      "resolution": "flag-review",
+      "proposed_resolution": "flag-review",
+      "escalation_reason": null
+    },
+    "amount_checks": [
+      {
+        "name": "check_1",
+        "value": "6.75",
+        "currency": "USD",
+        "operation": "signed_sum",
+        "operands": [
+          {
+            "row_id": "L-013",
+            "field": "amount",
+            "sign": "+"
+          },
+          {
+            "row_id": "B-338",
+            "field": "amount",
+            "sign": "-"
+          }
+        ],
+        "claimed_result": "6.75",
+        "description": "Excess of the bank debit magnitude over the ledger debit magnitude."
+      }
+    ],
+    "raw_reason": "B-338 is the only plausible bank posting for L-013: it names Mueller GmbH, is marked FX, and debits the same USD account one day later. The bank debit exceeds the ledger debit by {check_1}, and no separate fee appears in the snapshot. An FX fee included in the debit is the closest classification, but the statement alone cannot distinguish a fee from a different applied exchange rate.",
+    "skill_conflicts": [],
+    "validation_notes": [],
+    "queries_used": 4,
+    "budget": 8,
+    "skills": [],
+    "skill_evidence": [],
+    "scratchpad": [
+      {
+        "step": 1,
+        "hypothesis": "Bank rows near the posting date or naming Mueller may show the principal and any related adjustments.",
+        "sql": "SELECT * FROM bank WHERE date BETWEEN ? AND ? OR lower(description) LIKE ? OR lower(description) LIKE ? ORDER BY date,id",
+        "params": [
+          "2026-03-13",
+          "2026-03-20",
+          "%mueller%",
+          "%m\u00fcller%"
+        ],
+        "returned_row_ids": [
+          "B-338"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 2,
+        "hypothesis": "Nearby same-account ledger entries may expose a competing Mueller payment or a separately booked charge.",
+        "sql": "SELECT * FROM ledger WHERE account = ? ORDER BY date,id",
+        "params": [
+          "DEUTDEFFXXX"
+        ],
+        "returned_row_ids": [
+          "L-013"
+        ],
+        "outcome": "1 rows"
+      },
+      {
+        "step": 3,
+        "hypothesis": "The full statement window may reveal a separate FX fee, an offset, or a competing debit not captured by the initial date and name search.",
+        "sql": "SELECT * FROM bank ORDER BY date,id",
+        "params": [],
+        "returned_row_ids": [
+          "B-303",
+          "B-338"
+        ],
+        "outcome": "2 rows"
+      },
+      {
+        "step": 4,
+        "hypothesis": "Earlier ledger references may clarify whether the EUR notation is a source amount or part of an established payment identifier.",
+        "sql": "SELECT id,date,reference FROM ledger_history ORDER BY date DESC,id LIMIT 40",
+        "params": [],
+        "returned_row_ids": [
+          "L-002"
+        ],
+        "outcome": "1 rows"
+      }
+    ],
+    "calls": [
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1400,
+          "cached_input_tokens": 0,
+          "output_tokens": 92,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.873,
+        "cost_usd": 0.00372
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1586,
+          "cached_input_tokens": 0,
+          "output_tokens": 58,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.397,
+        "cost_usd": 0.003752
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1756,
+          "cached_input_tokens": 1100,
+          "output_tokens": 59,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.43,
+        "cost_usd": 0.002012
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 1959,
+          "cached_input_tokens": 1270,
+          "output_tokens": 60,
+          "reasoning_tokens": 0
+        },
+        "latency_s": 1.298,
+        "cost_usd": 0.002105
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "settings": {
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "medium",
+          "price_input": 2.0,
+          "price_cached_input": 0.1,
+          "price_output": 10.0
+        },
+        "usage": {
+          "input_tokens": 2087,
+          "cached_input_tokens": 1473,
+          "output_tokens": 351,
+          "reasoning_tokens": 45
+        },
+        "latency_s": 4.468,
+        "cost_usd": 0.004885
+      }
+    ]
+  }
+]

@@ -111,9 +111,12 @@ def agent_data():
     rows = []
     for r in results:
         a, k = r["answer"], keys[r["ledger_id"]]
+        # Classified right = verdict, type and the proposed resolution match the key. Whether Python then
+        # sends it to a person is shown separately, so a right-but-escalated item is not called wrong.
         right = (a["verdict"] == k["verdict"] and (a["exception_type"] or "") == k["exception_type"]
-                 and a["resolution"] == k["resolution"])
+                 and a.get("proposed_resolution", a["resolution"]) == k["resolution"])
         rows.append({"id": r["ledger_id"], "bot": r["rpa_status"], "a": a, "right": right,
+                     "escalated": a["resolution"] == "escalate",
                      "truth": truth(k), "expected_resolution": k["resolution"],
                      "skills": r.get("skills", []), "queries": f"{r['queries_used']}/{r['budget']}"})
     cost = sum(c["cost_usd"] for r in results for c in r["calls"])
@@ -140,6 +143,8 @@ def learning_data():
     keys = answer_key()
     pairs = [{"id": i, "truth": truth(keys[i]), "before": before[i]["answer"],
               "after": now[i]["answer"] if i in now else None,
+              "after_skills": now[i].get("skills", []) if i in now else [],
+              "after_queries": f"{now[i]['queries_used']}/{now[i]['budget']}" if i in now else None,
               "evidence": [f"{x['bank_id']}: {x['signal']}" for e in now.get(i, {}).get("skill_evidence", [])
                            for x in e["rows"] if x["bank_id"] in now[i]["answer"]["matched_bank_ids"]]}
              for i in ("L-004", "L-008") if i in before]
@@ -230,7 +235,7 @@ def home():
             "review": review_data, "learning": learning_data}[step]()
     return render_template("home.html", steps=STEPS, step=step, index=names.index(step),
                            done=progress(), data=data, live_key=live_key(),
-                           bank_up=bank_is_up(), job=jobs.JOBS.get(step))
+                           bank_up=bank_is_up(), job=jobs.JOBS.get(step), threshold=config.ESCALATION_THRESHOLD)
 
 
 @bp.post("/demo/run/<step>/<mode>")

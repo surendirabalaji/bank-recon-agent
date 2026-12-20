@@ -1,6 +1,6 @@
 """Run the investigator on every ledger item (Stage A).
 
-    python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004]
+    python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004] [--no-skills] [--cap USD]
 
 Reads only ledger.csv, bank.csv, and the bot's statuses. Never opens the answer key.
 Writes output/agent_results.json (answers + scratchpads) and output/agent_trace.jsonl.
@@ -55,6 +55,7 @@ def main():
     parser.add_argument("--limit", type=int, help="investigate only the first N items")
     parser.add_argument("--only", nargs="*", help="investigate only these ledger ids")
     parser.add_argument("--no-skills", action="store_true", help="ignore active skills (for comparisons)")
+    parser.add_argument("--cap", type=float, help="USD limit: stop before an item that could pass it")
     args = parser.parse_args()
 
     if args.model not in config.MODELS:  # a bad AGENT_MODEL in .env bypasses argparse's choices
@@ -72,13 +73,24 @@ def main():
     with open(config.TRACE_PATH, "w") as trace:
         skills = [] if args.no_skills else load_active()
         print(f"Active skills: {[f'{s['name']} v{s['version']}' for s in skills] or 'none'}")
-        for result, items in investigate_all(provider, config.LEDGER_CSV, config.BANK_CSV,
-                                             config.BOT_RESULTS, config.SNAPSHOT_DIR, ids, skills):
+        runs = investigate_all(provider, config.LEDGER_CSV, config.BANK_CSV,
+                               config.BOT_RESULTS, config.SNAPSHOT_DIR, ids, skills)
+        spent, worst = 0.0, 0.04  # worst = costliest item so far (starts with a safe guess)
+        while True:
+            if args.cap is not None and spent + 1.5 * worst > args.cap:
+                print(f"SPEND CAP ${args.cap:.2f} reached after ${spent:.4f}: "
+                      f"stopped early, {len(results)} items done.")
+                break
+            try:
+                result, items = next(runs)
+            except StopIteration:
+                break
             results.append(result)
             trace.write(json.dumps({"ledger_id": result["ledger_id"], "items": items,
                                     "calls": result["calls"]}) + "\n")
             a = result["answer"]
             cost = sum(c["cost_usd"] for c in result["calls"])
+            spent, worst = spent + cost, max(worst, cost)
             print(f"{result['ledger_id']} {result['rpa_status']:<10} {a['verdict']:<9} "
                   f"{a['exception_type'] or '-':<20} {a['resolution']:<11} "
                   f"q={result['queries_used']}/{result['budget']} ${cost:.4f}", flush=True)

@@ -23,7 +23,7 @@
   .actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .5rem 0; }
   button.secondary { background: var(--card); color: var(--accent); border: 1px solid var(--accent); }
   button:disabled { opacity: .45; cursor: not-allowed; }
-  tr.wrong td { background: #fdecea; } tr.right td { background: #e7f6ec; }
+  tr.wrong td { background: #fdecea; } tr.right td { background: #e7f6ec; } tr.esc td { background: #fff4dc; }
   .bar { height: .5rem; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
   .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; }
@@ -96,19 +96,24 @@
 
 {% if step == 'agent' and data.rows %}
 <div class="stats">
-  <div class="stat"><b>{{ data.right }}/{{ data.rows|length }}</b>fully right</div>
-  <div class="stat"><b>{{ data.escalated|length }}</b>escalated</div>
+  <div class="stat"><b>{{ data.right }}/{{ data.rows|length }}</b>classified right</div>
+  <div class="stat"><b>{{ data.escalated|length }}</b>sent to a person</div>
   <div class="stat"><b>${{ '%.2f'|format(data.cost) }}</b>model cost</div>
 </div>
 <div class="table-wrap"><table>
-  <tr><th>Ledger</th><th>Bot</th><th>Agent</th><th>Resolution</th><th>Conf.</th><th>Queries</th><th>Actually</th><th>Scratchpad</th></tr>
-  {% for r in data.rows %}<tr class="{{ 'right' if r.right else 'wrong' }}"><td>{{ r.id }}</td><td>{{ r.bot }}</td>
+  <tr><th>Ledger</th><th>Bot</th><th>Agent</th><th>Proposed</th><th>Final</th><th>Score</th><th>Queries</th><th>Actually</th><th>Scratchpad</th></tr>
+  {% for r in data.rows %}<tr class="{{ 'wrong' if not r.right else ('esc' if r.escalated else 'right') }}"><td>{{ r.id }}</td><td>{{ r.bot }}</td>
     <td>{{ r.a.exception_type or r.a.verdict }}{% if r.skills %} <span class="tag" title="approved skill evidence">skill</span>{% endif %}</td>
+    <td>{{ r.a.proposed_resolution or '-' }}</td>
     <td>{{ r.a.resolution }}{% if r.a.escalation_reason %} <small class="note">({{ r.a.escalation_reason }})</small>{% endif %}</td>
-    <td class="num">{{ '%.2f'|format(r.a.confidence) }}</td><td class="num">{{ r.queries }}</td>
+    <td class="num">{{ '%.2f'|format(r.a.score) if r.a.score is defined else '-' }}</td><td class="num">{{ r.queries }}</td>
     <td>{{ r.truth }}, {{ r.expected_resolution }}</td>
     <td><a href="{{ url_for('item', ledger_id=r.id) }}#scratchpad">open</a></td></tr>{% endfor %}
 </table></div>
+<p><small class="note">Green: classified right and handled automatically. Amber: classified right, but Python sends it to a person.
+  Red: classified wrong. Score is Python's routing score (validation, skill agreement, query coverage, sum check; D29); below
+  {{ threshold }} the item goes to a person. A Verified item gets a 2-query short check, which scores at most 0.81, so every
+  short check goes to a person (accepted for now, D30). <code>policy</code> = the type itself always needs a person (AMOUNT_MISMATCH).</small></p>
 {% endif %}
 
 {% elif step == 'review' %}
@@ -147,10 +152,17 @@
 
 <h3>Before and after the skill</h3>
 <div class="ba">
-  {% for p in data.pairs %}
+  {% for p in data.pairs %}{% set a = p.after %}
   <div class="card"><b>{{ p.id }}</b> &middot; actually <b>{{ p.truth }}</b>
-    <p>Before: <span class="tag reject">{{ p.before.exception_type or p.before.verdict }}</span>
-       After: {% if p.after %}<span class="tag {{ 'approve' if (p.after.exception_type or p.after.verdict) == p.truth else 'reject' }}">{{ p.after.exception_type or p.after.verdict }}</span>{% else %}-{% endif %}</p>
+    <p>Before (no skill): <span class="tag reject">{{ p.before.exception_type or p.before.verdict }}</span>
+       After ({{ p.after_skills|join(', ') or 'no skill' }}): {% if a %}<span class="tag {{ 'approve' if (a.exception_type or a.verdict) == p.truth else 'reject' }}">{{ a.exception_type or a.verdict }}</span>{% else %}-{% endif %}</p>
+    {% if a %}
+      {% if (a.exception_type or a.verdict) != p.truth %}<p class="error"><b>Wrong:</b> the agent says {{ a.exception_type or a.verdict }}, but it is {{ p.truth }}.</p>{% endif %}
+      {% if a.resolution == 'escalate' %}<p><b>Escalated to a person</b> ({{ a.escalation_reason }}{% if a.score is defined %}, score {{ '%.2f'|format(a.score) }}{% endif %},
+        {{ p.after_queries }} queries){% if a.escalation_reason == 'below_threshold' %}: it was a short check, so Python does not let it through on its own,
+        even though the classification is right{% endif %}.</p>
+      {% else %}<p>Handled automatically: {{ a.resolution }}.</p>{% endif %}
+    {% endif %}
     {% if p.evidence %}<small class="note">Skill evidence: {{ p.evidence|join(', ') }}</small>{% endif %}
   </div>
   {% endfor %}
@@ -184,7 +196,7 @@
     <li><b>Every 2-query short check goes to a person.</b> The score cannot tell a right short-check MATCH from a wrong one; accepted for now
       (future work: a bigger Verified budget, then recalibrate).</li>
     <li><b>Skill v3 is active:</b> the counterparty-reference signal now says "reference consistent, other fields still need checking"
-      and never implies MATCH. The replayed run above was recorded with v2.</li>
+      and never implies MATCH.</li>
   </ul>
 </div>
 {% set e = s.d29.eval_routed_by_score.skills %}{% set r = s.d29.rerun.by_type %}

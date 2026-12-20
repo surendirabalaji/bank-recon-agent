@@ -711,3 +711,22 @@ User decisions:
 - Hand-grade the 20 judge explanations (`output/stage_d/judge_handgrade.csv`) to measure judge agreement.
 - Run v3 on MATCH and the other types (D29 only reran 3 types) in that next evaluation.
 - Repeat runs to measure run-to-run noise (the ReconEval card warns single-run R_w margins under ~0.08 are noise).
+
+## D31: Demo replay re-recorded with skill v3 and score routing (2026-12-20)
+
+`python -m app.agent.run --cap 0.40` on the 13 demo items, with the same bot results the replay uses, skill v3,
+and routing threshold 0.8438. Cost $0.20. It is now `data/saved_run/agent_results.json`. The D26 v2 recording
+is kept as `data/saved_run/agent_results.v2.json`. `before_skill.json` (no-skill L-004/L-008 from D22) is
+unchanged. `app.agent.run` gained `--cap`: it does not start an item if spend + 1.5x the costliest item so far
+would pass the cap.
+
+**Result:** verdict, type and proposed resolution right on **13/13** (v2 recording: also 13/13). Six items go to a
+person: L-005 by policy (AMOUNT_MISMATCH), and **all 5 Verified short checks: L-001, L-002, L-004, L-006,
+L-008** (`below_threshold`, score 0.8125). So **L-004 (DUPLICATE) and L-008 (MATCH) are right but escalated**.
+The panel says so on both items, as the D30 decision implies. No skill conflicts and no validation retries.
+
+Demo changes: Step 3 reports "classified right" (verdict, type, proposed resolution) and "sent to a person"
+separately. Rows are green (right, automatic), amber (right, sent to a person) or red (wrong), and the table
+shows the Python routing score instead of the model's confidence. Step 5's before/after cards show the
+skill version, whether the item is wrong, and any escalation with its reason and score. The note that the
+replay uses v2 is removed.
