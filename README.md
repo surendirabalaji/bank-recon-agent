@@ -9,7 +9,16 @@ bank. An AI investigator then reviews **every** item, and a human approves or re
 bot (exact amount) -> investigator (SQL over a per-item snapshot) -> Python validation + policy -> human review
 ```
 
-Setup and commands are in `CLAUDE.md`; the reasons behind each choice are in `DECISIONS.md`.
+## Quick start
+
+```bash
+make setup        # Python 3.12 + Node.js needed; creates .venv and .env
+# fill in OPENAI_API_KEY, BANK_USER, BANK_PASSWORD (and optionally AGENT_MODEL) in .env
+make demo         # bot -> agent -> summary -> review screen at http://127.0.0.1:5002
+make stop
+```
+
+All commands are in `CLAUDE.md`; the reasons behind each choice are in `DECISIONS.md`.
 
 ## Stages
 

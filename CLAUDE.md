@@ -29,6 +29,19 @@ output/       bot logs/screenshots (git-ignored)
 
 ## How to run
 
+One command (after `make setup` and filling in `.env`):
+
+```bash
+make setup   # .venv + packages + the bot's browser; creates .env from .env.example if missing
+make demo    # reset -> bank + review apps -> bot (headed) -> agent -> summary -> opens the review screen
+make stop    # stop the apps started by make demo
+make test    # pytest
+```
+`make demo` resets output/ (bot results, agent results, review decisions). `HEADLESS=true` hides the
+bot's browser, `NO_OPEN=1` skips opening the review screen. `AGENT_MODEL` in `.env` picks the model.
+
+Step by step:
+
 ```bash
 /opt/homebrew/bin/python3.12 -m venv .venv
 source .venv/bin/activate

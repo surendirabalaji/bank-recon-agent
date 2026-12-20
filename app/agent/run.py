@@ -8,6 +8,7 @@ Writes output/agent_results.json (answers + scratchpads) and output/agent_trace.
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -47,13 +48,17 @@ def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, i
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--model", default=config.ROLES["investigator"], choices=sorted(config.MODELS))
+    load_dotenv()  # AGENT_MODEL (optional) and OPENAI_API_KEY; the key is read by the client, never logged
+    default_model = os.environ.get("AGENT_MODEL") or config.ROLES["investigator"]
+    parser.add_argument("--model", default=default_model, choices=sorted(config.MODELS),
+                        help="default: AGENT_MODEL from .env, else the configured investigator")
     parser.add_argument("--limit", type=int, help="investigate only the first N items")
     parser.add_argument("--only", nargs="*", help="investigate only these ledger ids")
     parser.add_argument("--no-skills", action="store_true", help="ignore active skills (for comparisons)")
     args = parser.parse_args()
 
-    load_dotenv()  # OPENAI_API_KEY; read by the OpenAI client, never logged
+    if args.model not in config.MODELS:  # a bad AGENT_MODEL in .env bypasses argparse's choices
+        raise SystemExit(f"Unknown model {args.model!r}. Choose one of: {', '.join(sorted(config.MODELS))}")
     from app.agent.provider import OpenAIProvider
 
     provider = OpenAIProvider(config.MODELS[args.model])
