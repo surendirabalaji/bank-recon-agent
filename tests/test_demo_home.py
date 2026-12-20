@@ -59,7 +59,11 @@ def test_replay_runs_the_whole_flow_without_a_key(client, monkeypatch, tmp_path)
     assert "DUPLICATE" in learning
     # The saved run is the v3 recording (D31), re-routed with the D34 score at the 90% cut-off: the right
     # L-004 / L-008 short checks agree with the fields and are now handled automatically.
-    assert "After (reference-convention v3)" in learning and "Handled automatically: auto-adjust" in learning
+    assert "After (reference-convention v3)" in learning
+    assert "Not escalated: suggested auto-adjust, waiting for a person's approval" in learning
+    agent = client.get("/?step=agent").get_data(as_text=True)
+    assert 'id="walk-L-006"' in agent and 'id="walk-L-010"' in agent
+    assert 'href="/item/L-010"' in agent  # the walkthrough links to the review screen once replayed
     assert "recorded with v2" not in learning
 
 
@@ -100,3 +104,17 @@ def test_follow_up_numbers_are_labelled_apart_from_the_official_results(client):
     assert "Official results" in html and "b18c2b1" in html
     assert "Follow-up check after seeing EVAL" in html and "not official results" in html
     assert html.index("Official results") < html.index("Follow-up check after seeing EVAL")
+
+
+def test_each_step_says_what_you_will_see_and_the_demo_is_called_hand_picked(client):
+    expected = {"problem": "13</b> ledger items", "bot": "2</b> Verified but actually an exception",
+                "agent": "13/13</b> classified right", "review": "13</b> suggestions waiting",
+                "learning": "1</b> rejected by a person"}
+    for step, text in expected.items():
+        html = client.get(f"/?step={step}").get_data(as_text=True)
+        assert 'id="what-you-will-see"' in html and text in html, step
+    agent = client.get("/?step=agent").get_data(as_text=True)
+    assert "These 13 items are hand-picked" in agent and "85% verdict accuracy" in agent
+    # the walkthroughs read the saved run before anything is replayed, and say how to open the item
+    assert "Walkthrough: L-006" in agent and "Walkthrough: L-010" in agent
+    assert "Replay the run above to open it on the review screen" in agent

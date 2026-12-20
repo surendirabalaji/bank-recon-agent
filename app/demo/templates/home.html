@@ -29,6 +29,13 @@
   .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; }
   .ba { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .6rem; }
   small.note { color: var(--muted); }
+  .preview { border-left: 4px solid var(--accent); background: var(--card); padding: .5rem .9rem; margin: .5rem 0 1rem; border-radius: 4px; }
+  .preview ul { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; list-style: none; padding: 0; margin: .3rem 0 0; }
+  .preview b { font-size: 1.1rem; }
+  .honest { border: 1px solid var(--border); background: #fff8e6; padding: .5rem .9rem; border-radius: 4px; margin: .5rem 0 1rem; }
+  .walk { border: 1px solid var(--border); background: var(--card); border-radius: 6px; padding: .6rem 1rem; margin: .75rem 0; }
+  .walk ol > li { margin: .45rem 0; }
+  .walk pre { white-space: pre-wrap; font-size: .78rem; background: var(--bg); padding: .4rem .6rem; border-radius: 4px; margin: .25rem 0; }
 </style>
 
 <h1>From RPA bot to AI agent</h1>
@@ -41,6 +48,13 @@
 
 <h2>Step {{ index + 1 }}: {{ steps[index][1] }}</h2>
 <p class="lead">{{ steps[index][2] }}</p>
+<div class="preview" id="what-you-will-see"><small class="note">What you will see{% if step in ('bot', 'agent') %} (Replay saved run){% endif %}:</small>
+  <ul>{% for n, label in preview %}<li><b>{{ n }}</b> {{ label }}</li>{% endfor %}</ul></div>
+{% if step in ('problem', 'agent', 'learning') %}
+<p class="honest" id="hand-picked"><b>These 13 items are hand-picked</b> to show one of each kind of problem, so a perfect
+  score here proves nothing. The real measure is the held-out EVAL test: <b>{{ eval_accuracy or 'n/a' }} verdict accuracy</b>
+  (agent + skill, 141 cases weighted to the 800-case mix; the bot: 66%). See step 5 and the README.</p>
+{% endif %}
 
 {% if step == 'problem' %}
 <div class="cols">
@@ -110,14 +124,47 @@
     <td>{{ r.truth }}, {{ r.expected_resolution }}</td>
     <td><a href="{{ url_for('item', ledger_id=r.id) }}#scratchpad">open</a></td></tr>{% endfor %}
 </table></div>
-<p><small class="note">Green: classified right and handled automatically. Amber: classified right, but Python sends it to a person.
+<p><small class="note">Green: classified right and not escalated (it still waits for a person's approval). Amber: classified right, but Python flags it as needing a person's judgement.
   Red: classified wrong. Score is Python's routing score (D34): whether the answer explains the field differences Python finds
   (date, payee, bank code, reference, currency, amount), combined with validation, skill agreement, query coverage and the sum
   check. Below {{ threshold }} (the 90% cut-off, D34) the item goes to a person, so an answer that contradicts the fields always does.
-  A short check that agrees with the fields is handled automatically. <code>policy</code> = the type itself always needs a person (AMOUNT_MISMATCH).</small></p>
+  A short check that agrees with the fields is not escalated. <code>policy</code> = the type itself always needs a person (AMOUNT_MISMATCH).
+  <b>Tested:</b> the agent's SQL cannot write to the ledger or bank data; every write it tries is rejected
+  (<code>tests/test_safety_claims.py</code>).</small></p>
 {% endif %}
+{% for w in walkthroughs %}{% set a = w.answer %}
+<div class="walk" id="walk-{{ w.id }}">
+  <h3 style="margin-top:0">Walkthrough: {{ w.id }} <span class="muted">(actually {{ w.truth }})</span></h3>
+  <ol>
+    <li><b>Ledger row.</b> {{ w.ledger.date }} &middot; {{ w.ledger.counterparty }} &middot; <code>{{ w.ledger.reference }}</code> &middot;
+      {{ w.ledger.amount }} {{ w.ledger.currency }} &middot; {{ w.ledger.account }}</li>
+    <li><b>The bot: {{ w.rpa_status }}.</b> {{ w.note }} So the agent gets a budget of {{ w.budget }} queries
+      ({{ 'a short check' if w.rpa_status == 'Verified' else 'a full investigation' }}).</li>
+    <li><b>The agent's queries ({{ w.queries|length }}).</b> Each one is read-only SQL on this item's snapshot; the hypothesis is the agent's own note.
+      {% for q in w.queries %}<pre>{{ loop.index }}. {{ q.hypothesis }}
+{{ q.sql }}
+params {{ q.params }} -> {{ q.outcome }}: {{ q.returned_row_ids|join(', ') or 'no rows' }}</pre>{% endfor %}</li>
+    <li><b>Matched bank rows.</b> {% for b in w.bank %}{{ b.id }}: {{ b.date }} &middot; <code>{{ b.description }}</code> &middot; {{ b.amount }} {{ b.currency }}{{ '; ' if not loop.last }}{% endfor %}</li>
+    <li><b>Python recomputes the money.</b> {% for c in w.checks %}{{ c.description.rstrip('.') }} = <b>{{ c.value }} {{ c.currency }}</b>{{ '; ' if not loop.last }}{% endfor %}.
+      The model's figures are only accepted if they equal these.</li>
+    <li><b>Python compares the fields.</b> {% if w.fields.features %}{% set f = w.fields.features %}Date difference {{ f.date_delta_days }} day(s),
+      payee {{ f.payee }}, bank code {{ f.bank_code }}, reference {{ f.reference }}, currency {{ f.currency }}: points to
+      {{ w.fields.pointed|join(', ') or 'nothing' }}.{% if a.exception_type in ('SPLIT_PAYMENT', 'COMBINED_PAYMENT') %} (A split payment spans several rows,
+      so its exact sums are what count.){% endif %}{% else %}Not recorded for this run.{% endif %}</li>
+    <li><b>The agent's answer: {{ a.exception_type or a.verdict }}</b> {{ '(right)' if w.right else '(wrong)' }}. "{{ a.reason }}"</li>
+    <li><b>Routing.</b> Score {{ '%.4f'|format(a.score) if a.score is defined else '-' }} against the cut-off {{ w.threshold }};
+      policy resolution <code>{{ a.proposed_resolution }}</code>.
+      {% if a.resolution == 'escalate' %}Escalated ({{ a.escalation_reason }}): a person must judge it.{% else %}Not escalated: it goes
+      to the review queue as a suggestion, and still needs a person's approval.{% endif %}
+      {% if data.rows %}<a href="{{ url_for('item', ledger_id=w.id) }}">Open it on the review screen</a>.{% else %}Replay the run above to open it on the review screen.{% endif %}</li>
+  </ol>
+</div>
+{% endfor %}
 
 {% elif step == 'review' %}
+<p id="tested-approval"><b>Tested:</b> nothing becomes final without a person. Only this review screen can record a decision, and it
+  needs a reviewer's name and an explicit approve or reject. Replaying the whole demo records no decision and changes no ledger or bank data
+  (<code>tests/test_safety_claims.py</code>).</p>
 <div class="stats">
   <div class="stat"><b>{{ data.suggestions }}</b>suggestions</div>
   <div class="stat"><b>{{ [data.suggestions - data.approved - data.rejected, 0]|max }}</b>pending</div>
@@ -162,7 +209,7 @@
       {% if a.resolution == 'escalate' %}<p><b>Escalated to a person</b> ({{ a.escalation_reason }}{% if a.score is defined %}, score {{ '%.2f'|format(a.score) }}{% endif %},
         {{ p.after_queries }} queries){% if a.escalation_reason == 'below_threshold' %}: Python's score is below the cut-off,
         so it does not let the answer through on its own{% endif %}.</p>
-      {% else %}<p>Handled automatically: {{ a.resolution }}.</p>{% endif %}
+      {% else %}<p>Not escalated: suggested {{ a.resolution }}, waiting for a person's approval.</p>{% endif %}
     {% endif %}
     {% if p.evidence %}<small class="note">Skill evidence: {{ p.evidence|join(', ') }}</small>{% endif %}
   </div>

@@ -83,6 +83,78 @@ def progress():
             "learning": bool(load_active())}
 
 
+# ---- "what you will see" and the guided walkthroughs ----------------------------------
+
+def classified_right(a, k):
+    """Verdict, type and the proposed resolution match the answer key (same rule as agent_data)."""
+    return (a["verdict"] == k["verdict"] and (a["exception_type"] or "") == k["exception_type"]
+            and a.get("proposed_resolution", a["resolution"]) == k["resolution"])
+
+
+def preview():
+    """Per step, the numbers the saved replay will show (computed from the files, not typed in)."""
+    keys = answer_key()
+    bot = read_json(SAVED / "bot_results.json", [])
+    agent = read_json(SAVED / "agent_results.json", [])
+    metrics = read_json(SAVED / "bot_metrics.json", {})
+    verified = [r for r in bot if r["status"] == "Verified"]
+    wrong_verified = [r for r in verified if keys[r["ledger_id"]]["verdict"] != "MATCH"]
+    escalated = [r for r in agent if r["answer"]["resolution"] == "escalate"]
+    right = [r for r in agent if classified_right(r["answer"], keys[r["ledger_id"]])]
+    sources = Counter(k["source"] for k in keys.values())
+    skills = sorted(Path("skills").glob("*/v*.json"))
+    rejected = sum(json.loads(p.read_text())["status"] == "rejected" for p in skills)
+    active = load_active()
+    return {
+        "problem": [(len(keys), "ledger items"), (len(read_rows(config.BANK_CSV, ["id"])), "bank rows, some of them decoys"),
+                    (sources["reconeval"], "items from ReconEval TRAIN"), (sources["handmade"], "hand-made items"),
+                    (len({truth(k) for k in keys.values()}), "different answers to find")],
+        "bot": [(metrics.get("actions", "-"), "browser actions"), (len(verified), "Verified"),
+                (len(bot) - len(verified), "Unverified"), (len(wrong_verified), "Verified but actually an exception")],
+        "agent": [(f"{len(right)}/{len(agent)}", "classified right"), (len(escalated), "sent to a person"),
+                  (sum(r["queries_used"] for r in agent), "SQL queries in total"),
+                  (f"${sum(c['cost_usd'] for r in agent for c in r['calls']):.2f}", f"model cost for all {len(agent)}")],
+        "review": [(len(agent), "suggestions waiting"), (0, "decisions until a person makes one"),
+                   (2, "choices per item: approve, or reject with a correction")],
+        "learning": [(len(skills), "skill versions drafted"), (rejected, "rejected by a person"),
+                     (", ".join(f"v{s['version']}" for s in active) or "-", "version in force"),
+                     (eval_verdict_accuracy() or "-", "verdict accuracy on held-out EVAL")],
+    }
+
+
+def eval_verdict_accuracy():
+    """The official D28 verdict accuracy (agent + skill) as a percentage string, or None."""
+    v = (read_json(STAGE_D, {}) or {}).get("configs", {}).get("skills", {}).get("verdict_accuracy", {}).get("value")
+    return f"{100 * v:.0f}%" if v is not None else None
+
+
+WALKTHROUGH_NOTES = {
+    "L-006": "One bank row has exactly this amount, so the bot is satisfied. But the bank posted it a day later.",
+    "L-010": "No single bank row has 10,000.00, so the bot cannot match it. The money arrived in two parts.",
+}
+
+
+def walkthroughs():
+    """Step-by-step view of L-006 and L-010 from the agent results (current run, else the saved one)."""
+    results = {r["ledger_id"]: r for r in
+               read_json(OUT / "agent_results.json") or read_json(SAVED / "agent_results.json", [])}
+    ledger = {r["id"]: r for r in read_rows(config.LEDGER_CSV, LEDGER_COLUMNS)}
+    bank = {r["id"]: r for r in read_rows(config.BANK_CSV, BANK_COLUMNS)}
+    keys = answer_key()
+    out = []
+    for i, note in WALKTHROUGH_NOTES.items():
+        r = results.get(i)
+        if not r:
+            continue
+        a = r["answer"]
+        out.append({"id": i, "note": note, "rpa_status": r["rpa_status"], "ledger": ledger[i],
+                    "bank": [bank[b] for b in a["matched_bank_ids"] if b in bank], "answer": a,
+                    "queries": r["scratchpad"], "checks": r["amount_checks"], "budget": r["budget"],
+                    "fields": r.get("score_fields") or {}, "truth": truth(keys[i]),
+                    "right": classified_right(a, keys[i]), "threshold": config.ESCALATION_THRESHOLD})
+    return out
+
+
 # ---- data for each step ---------------------------------------------------------------
 
 def problem_data():
@@ -111,10 +183,9 @@ def agent_data():
     rows = []
     for r in results:
         a, k = r["answer"], keys[r["ledger_id"]]
-        # Classified right = verdict, type and the proposed resolution match the key. Whether Python then
-        # sends it to a person is shown separately, so a right-but-escalated item is not called wrong.
-        right = (a["verdict"] == k["verdict"] and (a["exception_type"] or "") == k["exception_type"]
-                 and a.get("proposed_resolution", a["resolution"]) == k["resolution"])
+        # Whether Python then sends it to a person is shown separately, so a right-but-escalated
+        # item is not called wrong.
+        right = classified_right(a, k)
         rows.append({"id": r["ledger_id"], "bot": r["rpa_status"], "a": a, "right": right,
                      "escalated": a["resolution"] == "escalate",
                      "truth": truth(k), "expected_resolution": k["resolution"],
@@ -236,7 +307,9 @@ def home():
             "review": review_data, "learning": learning_data}[step]()
     return render_template("home.html", steps=STEPS, step=step, index=names.index(step),
                            done=progress(), data=data, live_key=live_key(),
-                           bank_up=bank_is_up(), job=jobs.JOBS.get(step), threshold=config.ESCALATION_THRESHOLD)
+                           bank_up=bank_is_up(), job=jobs.JOBS.get(step), threshold=config.ESCALATION_THRESHOLD,
+                           preview=preview()[step], walkthroughs=walkthroughs() if step == "agent" else [],
+                           eval_accuracy=eval_verdict_accuracy())
 
 
 @bp.post("/demo/run/<step>/<mode>")

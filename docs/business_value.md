@@ -21,9 +21,12 @@ already automated. The agent's own saving is the investigation a person would ot
 the queries, the arithmetic, and the written reason with cited rows. That time was **not measured**, so no
 figure is claimed for it.
 
-## 2. Auto-resolved vs sent to a person (current routing: D34 field-feature score, cut-off 0.8689, skill v3)
+## 2. Escalated vs not escalated (current routing: D34 field-feature score, cut-off 0.8689, skill v3)
 
-| Population | Auto-resolved | Sent to a person |
+Every item still waits for a person's approval. "Escalated" means Python flags it as needing a person's
+judgement; "not escalated" means a person can usually approve the suggestion quickly.
+
+| Population | Not escalated | Escalated |
 |---|---|---|
 | ReconEval EVAL mix (follow-up D34, skill v2 + D34 score) | **73.7%**, of which 96.8% right | **26.3%**: 12.6% by policy (AMOUNT_MISMATCH), 11.6% below the score cut-off, 2.1% skill conflict or no valid answer |
 | Same, under the earlier D29 routing (cut-off 0.8438) | 5.5% | 94.5% |
@@ -59,7 +62,7 @@ Rates per 1,000 items at the EVAL mix (official D28 unless marked):
 - Skill v3 (follow-up, indicative): counterparty flagged **9 of 13**. If that held, about **85 of the 99**
   would be caught.
 - Under current routing (D34), a counterparty or beneficiary mismatch the agent calls MATCH disagrees with the
-  fields (payee or bank code), so it goes to a person: 0 of 28 such EVAL cases were auto-cleared wrongly
+  fields (payee or bank code), so it goes to a person: 0 of 28 such EVAL cases were wrongly left unescalated
   (follow-up). The person still sees the agent's suggestion, and a wrong "MATCH" suggestion can mislead them.
 
 ## 5. What production would need
