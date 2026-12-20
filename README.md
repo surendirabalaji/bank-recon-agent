@@ -14,7 +14,7 @@ bot (exact amount) -> investigator (SQL over a per-item snapshot) -> Python vali
 ```bash
 make setup        # Python 3.12 + Node.js needed; creates .venv and .env
 # fill in OPENAI_API_KEY, BANK_USER, BANK_PASSWORD (and optionally AGENT_MODEL) in .env
-make demo         # bot -> agent -> summary -> review screen at http://127.0.0.1:5002
+make demo         # opens the guided home page at http://127.0.0.1:5002 (no API key needed to replay)
 make stop
 ```
 

@@ -503,3 +503,24 @@ evidence and any conflict.
 
 Demo rerun (`output/runs/d26-run1.json`): all fields right 13/13, 0 conflicts, 1 escalation (L-005,
 policy), $0.20.
+
+## D27: Guided demo home page (2026-12-20)
+
+`/` on the review app (:5002) is a 5-step flow for an interviewer: the problem (ledger vs bank), the
+RPA bot (run, live log, action count, Verified/Unverified, Verified items that are actually wrong),
+the AI agent (run, per-item progress, scratchpad links), human review (links to `/review` and
+`/audit`), and learning and results (skill card, L-004/L-008 before and after, Stage D panel).
+The review queue moved from `/` to `/review`. Code: `app/demo/` (blueprint + tiny job runner).
+
+- **Replay saved run is the default:** `data/saved_run/` holds a real earlier run (bot console log
+  and results, agent results from `output/runs/d26-run1.json`, and the no-skill L-004/L-008 answers
+  from `d22-run1.json`). Replay streams it back, rebuilds the snapshots, and fills the review queue:
+  no API key, no cost. **Run live** runs the real bot (headed, needs the bank site) or the real agent
+  (enabled only when `OPENAI_API_KEY` is set).
+- **Answer key on the presenter page only.** The home page reads `answer_key.csv` to show what each
+  item *actually* is. The review queue and item pages still never read it (tested), so reviewers
+  are not biased. The page says so.
+- The bot prints one console line per transaction (`Log To Console`, not a counted action), so the
+  live log has content; statuses and the 111 action count are unchanged.
+- `make demo` is now guided (reset, start apps, open the home page; missing keys are named but do
+  not stop it, since replay works without them). `make demo-auto` keeps the earlier end-to-end run.

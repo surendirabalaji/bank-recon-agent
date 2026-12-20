@@ -81,7 +81,7 @@ def test_approve_records_the_suggestion_as_final(setup):
     assert d["actor"] == "Ana" and d["payload"]["decision"] == "approve"
     assert d["payload"]["final"] == {"verdict": "EXCEPTION", "exception_type": "FEE_DEDUCTION",
                                      "resolution": "auto-adjust", "matched_bank_ids": ["B-1"]}
-    assert "approved" in client.get("/").get_data(as_text=True)
+    assert "approved" in client.get("/review").get_data(as_text=True)
 
 
 def test_reject_needs_a_valid_correction_and_note(setup):
@@ -122,7 +122,7 @@ def test_new_suggestion_reopens_the_item(setup):
     client.post("/item/L-1", data=form_for(client) | {"reviewer": "Ana", "decision": "approve"})
     (tmp_path / "agent.json").write_text(json.dumps([agent_result(snap, resolution="flag-review")]))
     assert import_results(conn, tmp_path / "bot.json", tmp_path / "agent.json") == 1
-    assert "pending" in client.get("/").get_data(as_text=True)
+    assert "pending" in client.get("/review").get_data(as_text=True)
     assert len(db.events(conn, "L-1")) == 4  # old suggestion + decision are still in the log
 
 
@@ -131,7 +131,7 @@ def test_records_page_shows_ledger_and_bank_rows_and_is_linked(setup):
     html = client.get("/item/L-1/records").get_data(as_text=True)
     assert 'id="row-L-1" class="target"' in html and 'id="row-B-1" class="matched"' in html
     assert "Invoice 2041" in html and "WIRE IN CLIENT X" in html and "4985.00" in html
-    index = client.get("/").get_data(as_text=True)
+    index = client.get("/review").get_data(as_text=True)
     assert 'href="/item/L-1/records"' in index and 'href="/item/L-1/records#row-B-1"' in index
     assert 'href="/item/L-1/records"' in client.get("/item/L-1").get_data(as_text=True)
     assert client.get("/item/L-404/records").status_code == 404
@@ -143,7 +143,7 @@ def test_rejected_decision_is_spelled_correctly(setup):
     client.post("/item/L-1", data=form_for(client) | {
         "reviewer": "Ana", "decision": "reject", "verdict": "EXCEPTION", "exception_type": "FEE_DEDUCTION",
         "resolution": "flag-review", "matched_bank_ids": "B-1", "note": "n"})
-    for page in ("/", "/item/L-1"):
+    for page in ("/review", "/item/L-1"):
         html = client.get(page).get_data(as_text=True)
         assert "rejected" in html and "rejectd" not in html
 

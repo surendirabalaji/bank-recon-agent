@@ -2,7 +2,7 @@
 PYTHON ?= python3.12
 PIDS := output/demo.pids
 
-.PHONY: setup demo stop test
+.PHONY: setup demo demo-auto stop test
 
 setup:  ## create .venv, install packages, install the bot's browser, create .env if missing
 	$(PYTHON) -m venv .venv
@@ -10,8 +10,11 @@ setup:  ## create .venv, install packages, install the bot's browser, create .en
 	.venv/bin/rfbrowser init
 	@[ -f .env ] || { cp .env.example .env; echo "Created .env: fill in OPENAI_API_KEY, BANK_USER, BANK_PASSWORD"; }
 
-demo:  ## reset -> apps -> bot -> agent -> summary -> review screen
+demo:  ## guided: reset -> start apps -> open the home page (Replay saved run by default)
 	./run_demo.sh
+
+demo-auto:  ## reset -> apps -> bot (headed) -> agent -> summary -> home page
+	./run_demo.sh --auto
 
 stop:  ## stop the apps started by make demo
 	@if [ -f $(PIDS) ]; then \

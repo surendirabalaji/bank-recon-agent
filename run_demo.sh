@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # One-command demo: RPA bot -> AI investigator -> human review screen.
 #
-#   ./run_demo.sh        (or: make demo)      stop the apps afterwards with: make stop
+#   ./run_demo.sh          (make demo)       guided: reset, start the apps, open the home page;
+#                                            the presenter clicks through the 5 steps there
+#   ./run_demo.sh --auto   (make demo-auto)  also runs the bot (headed) and the agent
+#                                            (AGENT_MODEL from .env) here, then prints a summary
+#   make stop                                stop the apps
 #
-# Steps: check .env -> reset demo data -> start bank + review apps -> wait for /health ->
-# run the Robot bot (headed) -> run the agent (AGENT_MODEL from .env) -> import into the review
-# screen -> print a summary -> open the review screen.
-# Options: HEADLESS=true hides the bot's browser; NO_OPEN=1 skips opening the review screen.
+# Options: HEADLESS=true hides the bot's browser; NO_OPEN=1 skips opening the browser.
 # Warning: the reset deletes earlier bot results, agent results, and review decisions in output/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -15,6 +16,8 @@ PY=.venv/bin/python
 BANK_URL="http://127.0.0.1:${BANK_PORT:-5001}"
 REVIEW_URL="http://127.0.0.1:${REVIEW_PORT:-5002}"
 PIDS=output/demo.pids
+AUTO=false
+[ "${1:-}" = "--auto" ] && AUTO=true
 
 step() { printf '\n== %s\n' "$1"; }
 fail() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
@@ -49,7 +52,8 @@ if [ ${#missing[@]} -gt 0 ]; then
       *) echo "Missing: $key (the bot logs in to the mock bank with it). Add it to .env." >&2 ;;
     esac
   done
-  exit 1
+  $AUTO && exit 1
+  echo "Continuing in guided mode: 'Replay saved run' works without them; 'Run live' needs them." >&2
 fi
 AGENT_MODEL="$(env_value AGENT_MODEL)"
 echo "Agent model: ${AGENT_MODEL:-gpt-6.2-sol (default; AGENT_MODEL not set)}"
@@ -73,17 +77,19 @@ wait_for "$BANK_URL" output/bank.log
 wait_for "$REVIEW_URL" output/review.log
 echo "Bank: $BANK_URL   Review: $REVIEW_URL"
 
-[ "${HEADLESS:-false}" = "true" ] && MODE=headless || MODE=headed
-step "4/8 Run the RPA bot (Robot Framework, $MODE)"
-HEADLESS="${HEADLESS:-false}" BASE_URL="$BANK_URL" .venv/bin/robot --outputdir output bot/reconcile.robot
+if $AUTO; then
+  [ "${HEADLESS:-false}" = "true" ] && MODE=headless || MODE=headed
+  step "4/8 Run the RPA bot (Robot Framework, $MODE)"
+  HEADLESS="${HEADLESS:-false}" BASE_URL="$BANK_URL" .venv/bin/robot --outputdir output bot/reconcile.robot \
+    | tee output/bot_console.log
 
-step "5/8 Run the AI investigator on every item"
-"$PY" -m app.agent.run
+  step "5/8 Run the AI investigator on every item"
+  "$PY" -m app.agent.run
 
-step "6/8 Load results into the review screen"
-"$PY" -m app.review import
+  step "6/8 Load results into the review screen"
+  "$PY" -m app.review import
 
-step "7/8 Summary"
+  step "7/8 Summary"
 "$PY" - <<'EOF'
 import json
 from collections import Counter
@@ -104,11 +110,17 @@ print("Changed by the agent vs. the bot: " + ", ".join(
     for r in agent if (r["rpa_status"] == "Verified") != (r["answer"]["verdict"] == "MATCH")))
 print("Every suggestion is pending a human decision on the review screen.")
 EOF
-
-step "8/8 Open the review screen"
-if [ -z "${NO_OPEN:-}" ]; then
-  if command -v open >/dev/null; then open "$REVIEW_URL"
-  elif command -v xdg-open >/dev/null; then xdg-open "$REVIEW_URL"
-  else echo "Open $REVIEW_URL in a browser"; fi
+  START="$REVIEW_URL/?step=agent"
+else
+  step "4/8 Guided mode: the presenter runs the bot and the agent from the home page"
+  echo "Default is 'Replay saved run' (no API key, no cost); 'Run live' runs them for real."
+  START="$REVIEW_URL/"
 fi
-echo "Review screen: $REVIEW_URL   (stop the apps with: make stop)"
+
+step "8/8 Open the home page"
+if [ -z "${NO_OPEN:-}" ]; then
+  if command -v open >/dev/null; then open "$START"
+  elif command -v xdg-open >/dev/null; then xdg-open "$START"
+  else echo "Open $START in a browser"; fi
+fi
+echo "Home page: $START   Review queue: $REVIEW_URL/review   (stop the apps with: make stop)"

@@ -1,0 +1,85 @@
+"""Guided demo home page (app/demo): steps render, replay works without a key, live needs one."""
+
+import re
+import time
+from pathlib import Path
+
+import pytest
+
+import app.demo as demo
+from app.demo import jobs
+from app.review import create_app
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(demo, "OUT", tmp_path / "output")
+    monkeypatch.setattr(demo, "BANK_URL", "http://127.0.0.1:9")  # nothing listens here
+    jobs.JOBS.clear()
+    app = create_app({"TESTING": True, "REVIEW_DB": str(tmp_path / "output" / "audit.db"),
+                      "DEMO_REPLAY_SPEED": 0})
+    return app.test_client()
+
+
+def post(c, url):
+    html = c.get("/?step=bot").get_data(as_text=True)  # also sets the session's CSRF token
+    token = re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+    return c.post(url, data={"csrf": token})
+
+
+def wait(step):
+    for _ in range(250):
+        if not jobs.JOBS[step].running:
+            return jobs.JOBS[step]
+        time.sleep(0.02)
+    raise AssertionError(f"{step} job did not finish")
+
+
+def test_every_step_renders_with_its_sentence(client):
+    for step, title, sentence in demo.STEPS:
+        html = client.get(f"/?step={step}").get_data(as_text=True)
+        assert title in html and sentence[:40] in html
+    assert "Company ledger (13 rows)" in client.get("/").get_data(as_text=True)
+
+
+def test_replay_runs_the_whole_flow_without_a_key(client, monkeypatch, tmp_path):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert post(client, "/demo/run/bot/replay").get_json() == {"started": True}
+    assert wait("bot").ok
+    html = client.get("/?step=bot").get_data(as_text=True)
+    assert "Verified but actually wrong" in html and "Bot is wrong" in html and "<b>111</b>" in html
+
+    assert post(client, "/demo/run/agent/replay").status_code == 200
+    assert wait("agent").ok
+    assert (tmp_path / "output" / "snapshots" / "L-004.sqlite").exists()
+    html = client.get("/?step=agent").get_data(as_text=True)
+    assert "13/13" in html and 'href="/item/L-004#scratchpad"' in html
+    assert "13 of 13 pending" in client.get("/review").get_data(as_text=True)
+    assert "DUPLICATE" in client.get("/?step=learning").get_data(as_text=True)
+
+
+def test_agent_needs_the_bot_first_and_live_needs_a_key(client, monkeypatch):
+    assert post(client, "/demo/run/agent/replay").status_code == 409
+    post(client, "/demo/run/bot/replay")
+    wait("bot")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    r = post(client, "/demo/run/agent/live")
+    assert r.status_code == 409 and "OPENAI_API_KEY" in r.get_json()["error"]
+    assert "Missing API key: OPENAI_API_KEY" in client.get("/?step=agent").get_data(as_text=True)
+
+
+def test_live_bot_needs_the_bank_site(client):
+    r = post(client, "/demo/run/bot/live")
+    assert r.status_code == 409 and "not running" in r.get_json()["error"]
+
+
+def test_start_over_clears_results(client, tmp_path):
+    post(client, "/demo/run/bot/replay")
+    wait("bot")
+    assert (tmp_path / "output" / "bot_results.json").exists()
+    post(client, "/demo/reset")
+    assert not (tmp_path / "output" / "bot_results.json").exists()
+
+
+def test_review_queue_still_never_reads_the_answer_key():
+    assert all("answer_key" not in p.read_text() for p in Path("app/review").glob("*.py"))

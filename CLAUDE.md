@@ -16,12 +16,13 @@ Flow: `bot (exact match) -> Unverified items -> agent (suggestion) -> human revi
 app/
   bank/       mock of the 2 pages the bot drives: /review-transactions + "Arcadia Bank (mock)" (Flask)
   review/     human review screen for agent suggestions (Flask), not the /review-transactions page
-              pages: / (suggestions), /item/<id> (approve/reject), /audit (log)
+              pages: /review (queue), /item/<id> (approve/reject), /audit (log)
+  demo/       guided 5-step home page at / (replay a saved run or run live)
   agent/      investigator agent (OpenAI Responses API, SQL snapshot per item)
   skills/     Stage C: learn skills from simulated-reviewer corrections (TRAIN)
   db.py       append-only SQLite audit log (stdlib sqlite3)
 bot/          Robot Framework bot (reconcile.robot + README)
-data/         seed data; data/raw/ is git-ignored
+data/         seed data; data/saved_run/ = a real run replayed by the home page; data/raw/ is git-ignored
 tests/        pytest tests
 skills/       versioned skills (<name>/v<N>.json: draft|tested|active|rejected)
 output/       bot logs/screenshots (git-ignored)
@@ -33,7 +34,8 @@ One command (after `make setup` and filling in `.env`):
 
 ```bash
 make setup   # .venv + packages + the bot's browser; creates .env from .env.example if missing
-make demo    # reset -> bank + review apps -> bot (headed) -> agent -> summary -> opens the review screen
+make demo    # guided: reset -> bank + review apps -> opens the 5-step home page (Replay saved run by default)
+make demo-auto  # same, plus runs the bot (headed) and the agent here and prints a summary
 make stop    # stop the apps started by make demo
 make test    # pytest
 ```
@@ -71,7 +73,7 @@ python -m app.skills draft reference-convention [--reuse-corrections]   # Stage 
 python -m app.skills show reference-convention     # newest version, SQL, and test results
 python -m app.skills approve|reject reference-convention N --by NAME [--reason ...]   # user only
 python -m app.review import  # bot results + agent suggestions -> output/audit.db (safe to rerun)
-python -m app.review         # human review screen on http://127.0.0.1:5002 (REVIEW_PORT to change)
+python -m app.review         # home page (/), review queue (/review), audit log (/audit) on :5002
 ```
 
 Mock site pages: `/review-transactions` (company ledger, statuses), `/login`, `/accounts`,

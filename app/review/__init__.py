@@ -142,7 +142,7 @@ def create_app(overrides=None):
     def health():
         return {"status": "ok"}
 
-    @app.get("/")
+    @app.get("/review")
     def index():
         c = conn()
         ids = [r[0] for r in c.execute(
@@ -208,6 +208,9 @@ def create_app(overrides=None):
         return render_template(
             "records.html", state=state, a=a, tables=read_snapshot(s["snapshot"]),
             matched=set(a["matched_bank_ids"]), cited=set(a["evidence_row_ids"]))
+
+    from app.demo import bp as demo_home  # the guided home page at / (app/demo)
+    app.register_blueprint(demo_home)
 
     @app.get("/audit")
     def audit():

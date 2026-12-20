@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Bank Recon Agent demo{% endblock %}
+{% block body %}
+<style>
+  body { max-width: 92rem; }
+  table.compact th, table.compact td { font-size: .8rem; padding: .3rem .45rem; white-space: nowrap; }
+  table.compact td.wrap { white-space: normal; }
+  .stepper { display: flex; gap: .4rem; list-style: none; padding: 0; margin: .5rem 0 1.25rem; flex-wrap: wrap; }
+  .stepper a { display: flex; align-items: center; gap: .45rem; padding: .4rem .7rem; border-radius: 999px;
+               border: 1px solid var(--border); background: var(--card); color: var(--text); text-decoration: none; font-size: .9rem; }
+  .stepper .n { width: 1.5rem; height: 1.5rem; border-radius: 50%; display: inline-grid; place-items: center;
+                background: var(--bg); border: 1px solid var(--border); font-size: .8rem; font-weight: 600; }
+  .stepper .done .n { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .stepper .current a { border-color: var(--accent); box-shadow: 0 0 0 2px #d6e4f2; }
+  .stepper .current .n { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .lead { font-size: 1.05rem; max-width: 52rem; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr)); gap: 1rem; }
+  .log { background: #0f1720; color: #d7e0ea; font-family: ui-monospace, Menlo, monospace; font-size: .8rem;
+         border-radius: 6px; padding: .7rem .9rem; height: 15rem; overflow: auto; white-space: pre-wrap; margin: .5rem 0; }
+  .stats { display: flex; gap: .75rem; flex-wrap: wrap; margin: .5rem 0; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: .5rem .9rem; min-width: 8rem; }
+  .stat b { display: block; font-size: 1.4rem; }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .5rem 0; }
+  button.secondary { background: var(--card); color: var(--accent); border: 1px solid var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  tr.wrong td { background: #fdecea; } tr.right td { background: #e7f6ec; }
+  .bar { height: .5rem; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; }
+  .ba { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .6rem; }
+  small.note { color: var(--muted); }
+</style>
+
+<h1>From RPA bot to AI agent</h1>
+<ol class="stepper">
+  {% for key, title, _ in steps %}
+  <li class="{{ 'done' if done[key] and key != step }} {{ 'current' if key == step }}">
+    <a href="{{ url_for('demo.home', step=key) }}"><span class="n">{{ '✓' if done[key] and key != step else loop.index }}</span>{{ title }}</a></li>
+  {% endfor %}
+</ol>
+
+<h2>Step {{ index + 1 }}: {{ steps[index][1] }}</h2>
+<p class="lead">{{ steps[index][2] }}</p>
+
+{% if step == 'problem' %}
+<div class="cols">
+  <div><h3>Company ledger ({{ data.ledger|length }} rows)</h3>
+    <div class="table-wrap"><table class="compact">
+      <tr><th>id</th><th>date</th><th>counterparty</th><th>reference</th><th>amount</th><th>account</th></tr>
+      {% for r in data.ledger %}<tr><td>{{ r.id }}</td><td class="num">{{ r.date }}</td><td class="wrap">{{ r.counterparty }}</td>
+        <td><code>{{ r.reference }}</code></td><td class="num">{{ r.amount }} {{ r.currency }}</td><td>{{ r.account }}</td></tr>{% endfor %}
+    </table></div></div>
+  <div><h3>Bank statement ({{ data.bank|length }} rows)</h3>
+    <div class="table-wrap"><table class="compact">
+      <tr><th>id</th><th>date</th><th>description</th><th>amount</th><th>account</th></tr>
+      {% for r in data.bank %}<tr><td>{{ r.id }}</td><td class="num">{{ r.date }}</td><td class="wrap"><code>{{ r.description }}</code></td>
+        <td class="num">{{ r.amount }} {{ r.currency }}</td><td>{{ r.account }}</td></tr>{% endfor %}
+    </table></div></div>
+</div>
+<p><small class="note">Both sorted by account, then date. 8 items come from the ReconEval training split, 4 cases are hand-made
+  (fee, split, combined, FX fee), and 10 bank rows are decoys.</small></p>
+
+{% elif step in ('bot', 'agent') %}
+<div class="actions">
+  <button id="replay" onclick="run('replay')">Replay saved run</button>
+  {% if step == 'bot' %}
+  <button id="live" class="secondary" onclick="run('live')" {{ '' if bank_up else 'disabled' }}
+          title="{{ 'Runs the real Robot Framework bot in a visible browser' if bank_up else 'The bank site is not running (make demo starts it)' }}">Run live</button>
+  {% else %}
+  <button id="live" class="secondary" onclick="run('live')" {{ '' if live_key else 'disabled' }}
+          title="{{ 'Calls the OpenAI API: about $0.20 for 13 items' if live_key else 'Missing API key: OPENAI_API_KEY' }}">Run live</button>
+  {% endif %}
+  <small class="note">Replay streams a real earlier run: no API key, no cost.
+    {% if step == 'agent' and not live_key %}Run live needs OPENAI_API_KEY in .env.{% endif %}</small>
+</div>
+<p id="error" class="error"></p>
+{% if step == 'agent' %}<div class="bar"><span id="bar" style="width: {{ '100%' if data.rows else '0' }}"></span></div>{% endif %}
+<div class="log" id="log">{% if job %}{{ job.lines|join('\n') }}{% elif step == 'bot' and data.log %}{{ data.log|join('\n') }}{% else %}Press a button to start.{% endif %}</div>
+
+{% if step == 'bot' and data.rows %}
+<div class="stats">
+  <div class="stat"><b>{{ data.metrics.actions if data.metrics else '-' }}</b>browser actions</div>
+  <div class="stat"><b>{{ data.verified }}</b>Verified</div>
+  <div class="stat"><b>{{ data.unverified }}</b>Unverified</div>
+  <div class="stat"><b class="error">{{ data.wrong|length }}</b>Verified but actually wrong</div>
+</div>
+<div class="table-wrap"><table>
+  <tr><th>Ledger</th><th>Account</th><th>Amount</th><th>Bot says</th><th>Actually</th><th></th></tr>
+  {% for r in data.rows %}<tr class="{{ 'wrong' if r.wrong }}"><td>{{ r.ledger_id }}</td><td>{{ r.account }}</td>
+    <td class="num">{{ r.amount }}</td><td>{{ r.status }}</td><td>{{ r.truth }}</td>
+    <td>{% if r.wrong %}<b class="error">Bot is wrong: the amount matches, but it is a {{ r.truth }}</b>{% endif %}</td></tr>{% endfor %}
+</table></div>
+<p><small class="note">"Actually" comes from the answer key, shown on this presenter page only. The bot, the agent, and the
+  review queue never see it.</small></p>
+{% endif %}
+
+{% if step == 'agent' and data.rows %}
+<div class="stats">
+  <div class="stat"><b>{{ data.right }}/{{ data.rows|length }}</b>fully right</div>
+  <div class="stat"><b>{{ data.escalated|length }}</b>escalated</div>
+  <div class="stat"><b>${{ '%.2f'|format(data.cost) }}</b>model cost</div>
+</div>
+<div class="table-wrap"><table>
+  <tr><th>Ledger</th><th>Bot</th><th>Agent</th><th>Resolution</th><th>Conf.</th><th>Queries</th><th>Actually</th><th>Scratchpad</th></tr>
+  {% for r in data.rows %}<tr class="{{ 'right' if r.right else 'wrong' }}"><td>{{ r.id }}</td><td>{{ r.bot }}</td>
+    <td>{{ r.a.exception_type or r.a.verdict }}{% if r.skills %} <span class="tag" title="approved skill evidence">skill</span>{% endif %}</td>
+    <td>{{ r.a.resolution }}{% if r.a.escalation_reason %} <small class="note">({{ r.a.escalation_reason }})</small>{% endif %}</td>
+    <td class="num">{{ '%.2f'|format(r.a.confidence) }}</td><td class="num">{{ r.queries }}</td>
+    <td>{{ r.truth }}, {{ r.expected_resolution }}</td>
+    <td><a href="{{ url_for('item', ledger_id=r.id) }}#scratchpad">open</a></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+{% elif step == 'review' %}
+<div class="stats">
+  <div class="stat"><b>{{ data.suggestions }}</b>suggestions</div>
+  <div class="stat"><b>{{ [data.suggestions - data.approved - data.rejected, 0]|max }}</b>pending</div>
+  <div class="stat"><b>{{ data.approved }}</b>approved</div>
+  <div class="stat"><b>{{ data.rejected }}</b>rejected</div>
+  <div class="stat"><b>{{ data.events }}</b>audit events</div>
+</div>
+<div class="actions">
+  <a href="{{ url_for('index') }}"><button>Open the review queue</button></a>
+  <a href="{{ url_for('audit') }}"><button class="secondary">Open the audit log</button></a>
+</div>
+<p>On each item the reviewer sees the agent's reason (every money figure recomputed by Python), the cited bank and ledger rows,
+  the approved skill evidence, and the full scratchpad of queries. Rejecting requires the correct answer, which is what the
+  learning step uses.</p>
+{% if not data.suggestions %}<p class="error">No suggestions yet: run step 3 first.</p>{% endif %}
+
+{% elif step == 'learning' %}
+{% for s in data.skills %}{% set t = s.tests %}
+<div class="card">
+  <h3 style="margin-top:0">Skill: {{ s.skill.title }}</h3>
+  <p><span class="tag approve">{{ s.status }}</span> {{ s.name }} v{{ s.version }}, approved by {{ s.approved_by }} on {{ s.approved_at[:10] }}
+    &middot; learned from {{ s.sources.learn_task_ids|length }} training cases ({{ s.sources.mistakes }} agent mistakes, simulated reviewer)</p>
+  <div class="stats">
+    <div class="stat"><b>{{ (t.positive_pass_rate * 100)|round|int }}%</b>held-out duplicates caught ({{ t.positive|length }})</div>
+    <div class="stat"><b>{{ (t.counterexample_pass_rate * 100)|round|int }}%</b>non-duplicates left alone ({{ t.counterexample|length }})</div>
+  </div>
+  <p>{{ s.skill.applies_when }}</p>
+  <table><tr><th>Signal</th><th>Means</th></tr>
+    {% for i in s.skill.interpretations %}<tr><td><code>{{ i.signal }}</code></td><td>{{ i.suggested_exception_type or 'normal (no exception)' }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% else %}<p>No approved skill yet.</p>{% endfor %}
+
+<h3>Before and after the skill</h3>
+<div class="ba">
+  {% for p in data.pairs %}
+  <div class="card"><b>{{ p.id }}</b> &middot; actually <b>{{ p.truth }}</b>
+    <p>Before: <span class="tag reject">{{ p.before.exception_type or p.before.verdict }}</span>
+       After: {% if p.after %}<span class="tag {{ 'approve' if (p.after.exception_type or p.after.verdict) == p.truth else 'reject' }}">{{ p.after.exception_type or p.after.verdict }}</span>{% else %}-{% endif %}</p>
+    {% if p.evidence %}<small class="note">Skill evidence: {{ p.evidence|join(', ') }}</small>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<h3>Results (Stage D)</h3>
+<div class="card"><p class="muted">Not run yet. Stage D will report, on the 800-case eval split: verdict and exception-type accuracy,
+  severity-weighted recall against the 0.667 always-EXCEPTION baseline, flag precision and F1, dangerous-miss rate,
+  escalation rate, calibration, cost per 1,000 cases, and latency, with and without skills.</p></div>
+{% endif %}
+
+<div class="nav">
+  <span>{% if index > 0 %}<a href="{{ url_for('demo.home', step=steps[index - 1][0]) }}">&larr; {{ steps[index - 1][1] }}</a>{% endif %}</span>
+  <form method="post" action="{{ url_for('demo.reset') }}" onsubmit="return confirm('Start over? This clears bot results, agent results, and review decisions.')">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Start over</button></form>
+  <span>{% if index < steps|length - 1 %}<a href="{{ url_for('demo.home', step=steps[index + 1][0]) }}">{{ steps[index + 1][1] }} &rarr;</a>{% endif %}</span>
+</div>
+
+{% if step in ('bot', 'agent') %}
+<script>
+const step = "{{ step }}", csrf = "{{ csrf }}", total = 13;
+const log = document.getElementById("log"), err = document.getElementById("error"), bar = document.getElementById("bar");
+function setBusy() { document.querySelectorAll(".actions button").forEach(b => b.disabled = true); }
+async function run(mode) {
+  err.textContent = "";
+  const r = await fetch(`/demo/run/${step}/${mode}`, {method: "POST",
+    headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: "csrf=" + encodeURIComponent(csrf)});
+  const body = await r.json();
+  if (!r.ok) { err.textContent = body.error; return; }
+  setBusy(); poll();
+}
+async function poll() {
+  const s = await (await fetch(`/demo/job/${step}`)).json();
+  log.textContent = s.lines.join("\n") || "Starting...";
+  log.scrollTop = log.scrollHeight;
+  if (bar) bar.style.width = (100 * s.lines.filter(l => /^L-\d+ /.test(l)).length / total) + "%";
+  if (s.running) setTimeout(poll, 600);
+  else if (s.ok === false) err.textContent = "The run failed; see the log above.";
+  else location.reload();
+}
+{% if job and job.running %}setBusy(); poll();{% endif %}
+</script>
+{% endif %}
+{% endblock %}
