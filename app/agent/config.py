@@ -33,6 +33,9 @@ ROLES = {
 # Query budgets per item (D12)
 BUDGET = {"Verified": 2, "Unverified": 8}
 
+# Confidence below this -> escalate (D20). None = not applied; Stage D calibrates it on TRAIN (D17).
+ESCALATION_THRESHOLD = None
+
 # Snapshot and sandbox limits (D13)
 WINDOW_DAYS = 30
 MAX_ROWS = 200

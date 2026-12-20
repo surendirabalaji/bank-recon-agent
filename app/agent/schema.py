@@ -34,20 +34,29 @@ class AmountCheck(Strict):
     description: str
 
 
+class MissingEvidence(Strict):
+    item: str
+    blocking: bool = Field(description="True only if, without it, the link between the ledger row and "
+                                       "the bank row(s) cannot be established from the snapshot.")
+
+
 class Answer(Strict):
     verdict: Literal["MATCH", "EXCEPTION"]
     exception_type: ExceptionType | None
-    resolution: Resolution
     matched_bank_ids: list[str]
     confidence: float = Field(ge=0, le=1)
     reason: str = Field(description="Use {check_1}, {check_2}, ... for money figures; never type them.")
     evidence_row_ids: list[str]
-    missing_evidence: list[str]
+    missing_evidence: list[MissingEvidence]
     amount_checks: list[AmountCheck]
 
 
-PUBLIC_FIELDS = ["verdict", "exception_type", "resolution", "matched_bank_ids", "confidence",
-                 "reason", "evidence_row_ids", "missing_evidence"]
+# What the model answers (amount_checks are kept separately after validation):
+MODEL_FIELDS = ["verdict", "exception_type", "matched_bank_ids", "confidence",
+                "reason", "evidence_row_ids", "missing_evidence"]
+# Set by Python, not by the model: resolution from the policy table (D22), routing (D20).
+ROUTING_FIELDS = ["resolution", "proposed_resolution", "escalation_reason"]
+ESCALATION_REASONS = ["validation_failed", "no_policy", "blocking_evidence", "below_threshold", "policy"]
 
 
 def _drop_keys(node, keys):

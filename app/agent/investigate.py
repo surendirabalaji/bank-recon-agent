@@ -11,8 +11,9 @@ from pydantic import ValidationError
 from app.agent.prompts import INSTRUCTIONS, case_message
 from app.agent.provider import estimate_cost
 from app.agent.sandbox import run_query
-from app.agent.schema import PUBLIC_FIELDS, QUERY_TOOL, Answer, answer_format
-from app.agent.validate import validate
+from app.agent.policy import load_policy
+from app.agent.schema import MODEL_FIELDS, QUERY_TOOL, Answer, answer_format
+from app.agent.validate import route, validate
 
 
 def row_ids_in(result, known_ids):
@@ -21,16 +22,20 @@ def row_ids_in(result, known_ids):
 
 
 def escalation(missing):
-    """The safe fallback answer when no valid answer can be produced."""
+    """The safe fallback answer when no valid answer can be produced (Python-made, D20)."""
     return {"verdict": "EXCEPTION", "exception_type": None, "resolution": "escalate",
             "matched_bank_ids": [], "confidence": 0.0,
             "reason": "No valid, evidence-backed answer; sent to a human.",
-            "evidence_row_ids": [], "missing_evidence": missing}
+            "evidence_row_ids": [], "missing_evidence": [{"item": m, "blocking": True} for m in missing],
+            "proposed_resolution": None, "escalation_reason": "validation_failed"}
 
 
 class Investigation:
-    def __init__(self, provider, target, rpa_status, snapshot_path, tables, budget, limits):
+    def __init__(self, provider, target, rpa_status, snapshot_path, tables, budget, limits,
+                 threshold=None, policy=None):
         self.provider = provider
+        self.threshold = threshold  # confidence cutoff for escalation; None until Stage D (D17)
+        self.policy = policy if policy is not None else load_policy()  # type -> resolution (D22)
         self.target = target
         self.snapshot_path = snapshot_path
         self.tables = tables
@@ -87,7 +92,8 @@ class Investigation:
         checks, reason, errors = validate(answer, self.tables, self.seen_ids, self.target["id"])
         if errors:
             return None, errors
-        public = {k: getattr(answer, k) for k in PUBLIC_FIELDS} | {"reason": reason}
+        public = {k: v for k, v in answer.model_dump().items() if k in MODEL_FIELDS} | {"reason": reason}
+        public = route(public, self.policy, self.threshold)
         return {"answer": public, "amount_checks": checks, "raw_reason": answer.reason}, []
 
     def run(self):

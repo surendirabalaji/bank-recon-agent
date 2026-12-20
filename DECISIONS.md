@@ -243,7 +243,8 @@ Python (`app/agent/validate.py`) rejects the answer unless:
 - every amount check recomputes exactly with `Decimal` from the raw CSV values (sums must use one
   currency and match exactly; products/quotients are compared at the claimed number of decimals);
 - if there are matched bank rows, one amount check links the target row to all of them;
-- MATCH has no exception type; EXCEPTION has one unless it escalates; `missing_evidence` implies escalate;
+- MATCH has no exception type; EXCEPTION has one unless it escalates (the old rule
+  "`missing_evidence` implies escalate" was removed by D20);
 - `reason` has no hand-written money figures: it uses `{check_N}` placeholders, which Python fills
   from the validated values.
 
@@ -303,11 +304,30 @@ approval. Demo items are never used as the skill's test cases.
   cost per 1,000 cases, latency, results by difficulty, and the rules-only baseline. D9 cases scored
   separately.
 
-## D18: Human review screen and audit log (Stage B)  PLANNED
+## D18: Human review screen and audit log (Stage B)
 
 The review screen (`app/review`, Flask, D2) reads `output/agent_results.json`: each suggestion with
 its rendered reason, validated amount checks, and scratchpad. The reviewer approves or rejects; every
 step (bot result -> agent suggestion -> human decision) is stored in SQLite (D3) as the audit log.
+
+Built 2026-12-19:
+- `app/db.py`: one table, `audit_log(id, ts, ledger_id, kind, actor, payload JSON)`. Triggers abort any
+  UPDATE or DELETE, so the log is append-only. Current state = the newest event of each kind.
+- `python -m app.review import` adds `output/bot_results.json` and `output/agent_results.json` as
+  events; each record carries a content hash, so re-importing the same file adds nothing, and a
+  changed suggestion is added as a new event.
+- A decision is tied to the suggestion event it was made on. A newer suggestion reopens the item;
+  the old suggestion and decision stay in the log.
+- Approve = the suggestion becomes final. Reject = the reviewer must give the correct verdict, type,
+  resolution, matched bank rows (only rows in that case's snapshot), and a note. These corrections
+  are the input Stage C learns from (with the simulated TRAIN reviewer for training data, D16).
+- The screen shows the rendered reason, the Python-validated amount checks, the cited rows read from
+  the agent's own snapshot, missing evidence, validation notes, and the scratchpad. It never reads
+  the answer key, so the reviewer is not biased by it.
+- POST forms carry a session CSRF token.
+
+**Known limitation:** the reviewer's name is typed into the form, not authenticated. Fine for a local
+demo; a real deployment needs a login, and the `actor` column would come from it.
 
 ## D19: Stage A outcome (2026-12-19)
 
@@ -316,7 +336,7 @@ est. $0.25. All 16 `{check_N}` placeholders were rendered from validated values;
 Misses: L-002/L-008/L-004 (reference convention, D16 first target) and resolution mismatches, mostly
 caused by escalation (7 of 13 items), see D20.
 
-## D20: Escalation vs. confidence  PROPOSED (needs approval)
+## D20: Escalation vs. confidence  APPROVED and implemented 2026-12-19
 
 **Problem.** 7 of 13 Stage A answers are `resolution="escalate"` with confidence 0.83-0.98. That reads
 as "very sure, but please ask a human", which is inconsistent. Three causes:
@@ -341,3 +361,84 @@ as "very sure, but please ask a human", which is inconsistent. Three causes:
 - D6 still holds (verdict MATCH|EXCEPTION, escalate is a resolution) and D17's "route below-threshold
   answers to resolution=escalate" still works. Scoring can then report both the proposal accuracy
   and the escalation rate, and calibration measures the proposal, not the routing.
+
+Implementation: `route()` in `app/agent/validate.py` runs after validation and sets `proposed_resolution`
+and `escalation_reason` (`blocking_evidence`, `below_threshold`, `proposed_by_agent`); the Python fallback
+uses `validation_failed` with `proposed_resolution=null` and confidence 0.0. `missing_evidence` is
+`[{item, blocking}]`. `config.ESCALATION_THRESHOLD` is `None` until Stage D. The v1 Stage A results are
+kept in `output/agent_results.stageA-v1.json` for comparison.
+
+## D21: SPLIT and COMBINED claims must add up (2026-12-19)
+
+**Why:** in the D20 rerun, L-007 was labelled COMBINED_PAYMENT with no matched rows. Its only bank row
+(B-716, 752,731.72) is 20 days later and names a different beneficiary, and no ledger rows sum to it.
+The validator only checked a link when `matched_bank_ids` was non-empty, so a speculative type passed.
+
+**Rule** (`combination_errors` in `app/agent/validate.py`), exact `Decimal`, one currency:
+- `SPLIT_PAYMENT`: at least two matched bank rows, and their sum equals the target ledger amount.
+- `COMBINED_PAYMENT`: exactly one matched bank row, at least one other ledger row cited in
+  `evidence_row_ids`, and target + those ledger rows equals the bank amount.
+
+Otherwise the answer is rejected: one retry, then the Python escalation (`validation_failed`).
+Exact sums on purpose: a split with a fee deducted is not a pure split, and must be named as such.
+Replayed on the v2 answers it rejects L-007 and accepts L-010, L-011, L-012.
+
+**Stability check (3 runs, same settings, after D21).** 10 of 13 items gave the same answer all
+3 times; matched bank rows were identical in every run. Changed: L-002 (MATCH vs FIELD_CORRUPTION:
+the reference convention, D16), L-007 (MISSING_MESSAGE twice; once COMBINED_PAYMENT, rejected by D21
+on both attempts -> `validation_failed`), L-009 (auto-adjust vs flag-review). Stable is not correct:
+L-004 (MATCH) and L-008 (FIELD_CORRUPTION) were wrong 3/3 at confidence 0.91-1.00. Verdict right
+11/10/11 of 13; all fields right 4/2/3. Est. cost $0.68 for the three runs. Files: `output/runs/d21-run*.json`.
+
+## D22: Resolution policy table  APPROVED and implemented 2026-12-19
+
+**Finding (TRAIN only, 3,198 rows).** `resolution` is a pure function of `exception_type`: every type
+has exactly one resolution, 3,198/3,198 rows. `severity` is also fixed per type, so it adds nothing.
+Amount difference, days difference, and currency describe what each type *looks like* (e.g.
+AMOUNT_MISMATCH is always a 1-10% gap, FX_CONVERSION_ERROR always a different currency), but they
+never change the resolution within a type.
+
+| Type | n | Resolution |
+|---|---|---|
+| MATCH | 1744 | auto-adjust |
+| AMOUNT_MISMATCH | 291 | escalate |
+| VALUE_DATE_MISMATCH | 193 | auto-adjust |
+| MISSING_MESSAGE | 180 | flag-review |
+| COUNTERPARTY_MISMATCH | 154 | reject |
+| BENEFICIARY_MISMATCH | 153 | reject |
+| FX_CONVERSION_ERROR | 145 | rebook |
+| PARTIAL_MATCH | 134 | flag-review |
+| FIELD_CORRUPTION | 106 | flag-review |
+| DUPLICATE | 98 | auto-adjust |
+
+**Proposal.** Resolution is a lookup, so Python does it (same rule as arithmetic):
+- `data/learn_policy.py` recounts TRAIN and writes a versioned `app/agent/resolution_policy.json`
+  (type -> resolution, n, purity, date). A type enters the table only with n >= 30 and purity >= 99%;
+  otherwise it is marked "judgment" and the agent's own resolution is kept and flagged for review.
+- The 4 D9 hand-made types are added by hand from the D9 table (source "D9"), since TRAIN has none.
+- The model stops choosing `resolution`. Python sets `proposed_resolution = policy[type]`
+  (MATCH -> auto-adjust). Unknown type, or EXCEPTION without a type -> escalate. D20 routing is
+  unchanged (blocking evidence, Stage D threshold). `confidence` becomes "verdict + type correct".
+- Tests: the JSON matches a TRAIN recount; every schema type has an entry; unknown type escalates.
+- Freeze the table before any eval run; eval never feeds it.
+
+**Expected effect** (replayed on the 3 recorded runs, nothing applied): all fields right
+4/2/3 -> 10/9/10 of 13. What remains are type errors (L-002, L-004, L-008: D16) and L-007's escalation.
+
+**Caveat.** This is ReconEval's labelling convention, not a law of accounting. A real company would
+add amount thresholds or approval limits; the table and its JSON are where that would go.
+
+Implementation notes (D22): `data/learn_policy.py` -> `app/agent/resolution_policy.json` (v1);
+`app/agent/policy.py` loads it; `route()` sets `proposed_resolution` from it. The model's schema no
+longer has `resolution`. One change from the proposal: since the model no longer gives a resolution,
+a "judgment" or unknown type escalates (`no_policy`) instead of keeping the agent's resolution.
+No type is "judgment" today. Escalation reasons are now `validation_failed`, `no_policy`,
+`blocking_evidence`, `below_threshold`, `policy` (the table itself says escalate, e.g. AMOUNT_MISMATCH).
+Older runs in the audit log still show `proposed_by_agent`.
+
+## D23: MISSING_MESSAGE is a finding, not missing evidence (2026-12-19)
+
+In the D21 runs, L-007 was correctly called MISSING_MESSAGE but escalated because the agent marked
+"the bank posting" as blocking evidence. For MISSING_MESSAGE the absent bank row *is* the finding, so
+`route()` ignores blocking evidence for that type (it is still shown to the reviewer). To keep this
+safe, validation rejects a MISSING_MESSAGE answer that also lists matched bank rows.

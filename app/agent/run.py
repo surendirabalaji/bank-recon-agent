@@ -35,7 +35,8 @@ def investigate_all(provider, ledger_csv, bank_csv, bot_results, snapshot_dir, i
         tables = build_snapshot(target, ledger, bank, path, config.WINDOW_DAYS)
         start = time.monotonic()
         inv = Investigation(provider, target, status, path, tables, config.BUDGET[status],
-                            {"max_rows": config.MAX_ROWS, "seconds": config.QUERY_SECONDS})
+                            {"max_rows": config.MAX_ROWS, "seconds": config.QUERY_SECONDS},
+                            config.ESCALATION_THRESHOLD)
         result = inv.run()
         yield {"ledger_id": target["id"], "rpa_status": status, "snapshot": str(path),
                "latency_s": round(time.monotonic() - start, 3), **result}, inv.items

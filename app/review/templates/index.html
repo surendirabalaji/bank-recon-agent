@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Agent suggestions</h1>
+<p class="muted">Every suggestion needs a human decision. {{ pending }} of {{ items|length }} pending.</p>
+{% if not items %}
+<div class="card">No suggestions yet. Run <code>python -m app.agent.run</code>, then
+  <code>python -m app.review import</code>.</div>
+{% else %}
+<div class="table-wrap"><table>
+  <tr><th>Ledger</th><th>Bot</th><th>Agent verdict</th><th>Type</th><th>Matched bank rows</th>
+      <th>Resolution</th><th>Conf.</th><th>Records</th><th>Decision</th></tr>
+  {% for i in items %}{% set a = i.suggestion.payload.answer %}
+  <tr>
+    <td><a id="item-{{ i.ledger_id }}" href="{{ url_for('item', ledger_id=i.ledger_id) }}">{{ i.ledger_id }}</a></td>
+    <td>{{ i.bot.payload.status if i.bot else '-' }}</td>
+    <td>{{ a.verdict }}</td>
+    <td>{{ a.exception_type or '-' }}</td>
+    <td>{% for b in a.matched_bank_ids %}<a href="{{ url_for('records', ledger_id=i.ledger_id) }}#row-{{ b }}">{{ b }}</a>{{ ', ' if not loop.last }}{% else %}-{% endfor %}</td>
+    <td><span class="{{ 'tag escalate' if a.resolution == 'escalate' }}">{{ a.resolution }}</span>
+        {% if a.escalation_reason %}<span class="muted">({{ a.escalation_reason }}; proposed {{ a.proposed_resolution or '-' }})</span>{% endif %}</td>
+    <td class="num">{{ '%.2f'|format(a.confidence) }}</td>
+    <td><a class="records-link" href="{{ url_for('records', ledger_id=i.ledger_id) }}">ledger + bank</a></td>
+    <td>{% if i.decision %}<span class="tag {{ i.decision.payload.decision }}">{{ i.decision.payload.decision|past }}</span>
+        <span class="muted">by {{ i.decision.actor }}</span>
+        {% else %}<span class="tag pending">pending</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

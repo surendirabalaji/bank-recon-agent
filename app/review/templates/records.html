@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ state.ledger_id }} records{% endblock %}
+{% block body %}
+<h1>{{ state.ledger_id }}: ledger and bank records</h1>
+<p class="muted">Every row the agent could query for this item: same account, within 30 days of the
+  ledger date (D13). <a href="{{ url_for('item', ledger_id=state.ledger_id) }}">Back to the review</a></p>
+<p><span class="tag target">target ledger row</span> <span class="tag matched">matched by agent</span>
+   <span class="tag cited">cited as evidence</span></p>
+
+{% macro row_class(id) -%}
+  {{ 'target' if id == state.ledger_id else 'matched' if id in matched else 'cited' if id in cited }}
+{%- endmacro %}
+
+{% for name, title in [('ledger', 'Ledger records'), ('bank', 'Bank records'),
+                        ('ledger_history', 'Earlier ledger references (same account)')] %}
+<h2 id="{{ name }}">{{ title }} ({{ tables[name]|length }})</h2>
+{% if tables[name] %}
+<div class="table-wrap"><table>
+  <tr>{% for k in tables[name][0] %}<th>{{ k }}</th>{% endfor %}</tr>
+  {% for r in tables[name] %}
+  <tr id="{{ 'hist' if name == 'ledger_history' else 'row' }}-{{ r.id }}" class="{{ row_class(r.id) }}">
+    {% for k, v in r.items() %}<td class="{{ 'num' if k == 'amount' }}">{{ v }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">None.</p>{% endif %}
+{% endfor %}
+{% endblock %}

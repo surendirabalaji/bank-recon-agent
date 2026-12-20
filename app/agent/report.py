@@ -32,16 +32,17 @@ def compare(result, key):
 
 
 def table(results, keys):
-    head = ("| Ledger | RPA | Expected | Predicted | Exp. resolution | Pred. resolution "
-            "| Exp. bank | Pred. bank | Conf. | Mismatch |")
-    lines = [head, "|" + "---|" * 10]
+    head = ("| Ledger | RPA | Expected | Predicted | Exp. resolution | Proposed | Final "
+            "| Escalation reason | Exp. bank | Pred. bank | Conf. | Mismatch (final) |")
+    lines = [head, "|" + "---|" * 12]
     for r in results:
         k, a = keys[r["ledger_id"]], r["answer"]
         exp = k["verdict"] + (f" {k['exception_type']}" if k["exception_type"] else "")
         pred = a["verdict"] + (f" {a['exception_type']}" if a["exception_type"] else "")
         diffs = compare(r, k)
         lines.append(f"| {r['ledger_id']} | {r['rpa_status']} | {exp} | {pred} | {k['resolution']} "
-                     f"| {a['resolution']} | {k['expected_bank_ids'] or '-'} "
+                     f"| {a.get('proposed_resolution') or '-'} | {a['resolution']} "
+                     f"| {a.get('escalation_reason') or '-'} | {k['expected_bank_ids'] or '-'} "
                      f"| {';'.join(a['matched_bank_ids']) or '-'} | {a['confidence']:.2f} "
                      f"| {', '.join(diffs) or 'none'} |")
     return "\n".join(lines)
@@ -61,18 +62,71 @@ def scratchpad(r):
     return "\n".join(out)
 
 
+COMPARED = ["verdict", "exception_type", "proposed_resolution", "resolution", "matched_bank_ids",
+            "escalation_reason"]
+
+
+def short(a):
+    """One run's answer for one item, as a compact string."""
+    text = a["verdict"] + (f" {a['exception_type']}" if a["exception_type"] else "")
+    text += f", {a.get('proposed_resolution') or '-'}"
+    if a.get("escalation_reason"):
+        text += f" -> escalate ({a['escalation_reason']})"
+    return text + f", [{';'.join(a['matched_bank_ids']) or '-'}], {a['confidence']:.2f}"
+
+
+def compare_runs(paths, keys):
+    """How often does each item's answer change across repeated runs of the same settings?"""
+    runs = [{r["ledger_id"]: r for r in json.loads(Path(p).read_text())} for p in paths]
+    ids = sorted(runs[0])
+    lines = ["| Ledger | Expected | " + " | ".join(f"Run {n}" for n in range(1, len(runs) + 1))
+             + " | Changed fields | Retries |", "|" + "---|" * (len(runs) + 4)]
+    changed_items = 0
+    field_changes = {f: 0 for f in COMPARED}
+    for i in ids:
+        answers = [run[i]["answer"] for run in runs]
+        changed = [f for f in COMPARED if len({json.dumps(a.get(f)) for a in answers}) > 1]
+        changed_items += bool(changed)
+        for f in changed:
+            field_changes[f] += 1
+        k = keys[i]
+        exp = k["verdict"] + (f" {k['exception_type']}" if k["exception_type"] else "") + f", {k['resolution']}"
+        retries = "/".join(str(len(run[i]["validation_notes"])) for run in runs)
+        lines.append(f"| {i} | {exp} | " + " | ".join(short(a) for a in answers)
+                     + f" | {', '.join(changed) or 'stable'} | {retries} |")
+    print("\n".join(lines))
+    print(f"\nItems whose answer changed in any field: {changed_items}/{len(ids)}")
+    print("Items changed per field: " + ", ".join(f"{f} {n}" for f, n in field_changes.items()))
+    for n, run in enumerate(runs, start=1):
+        rs = list(run.values())
+        calls = [c for r in rs for c in r["calls"]]
+        print(f"Run {n}: verdict right {sum(r['answer']['verdict'] == keys[r['ledger_id']]['verdict'] for r in rs)}"
+              f"/{len(rs)}, all fields right {sum(not compare(r, keys[r['ledger_id']]) for r in rs)}/{len(rs)}, "
+              f"escalated {sum(r['answer']['resolution'] == 'escalate' for r in rs)}, "
+              f"retries {sum(bool(r['validation_notes']) for r in rs)}, "
+              f"${sum(c['cost_usd'] for c in calls):.4f}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--scratchpad", nargs="*", default=[])
+    parser.add_argument("--compare", nargs="+", metavar="RESULTS_JSON",
+                        help="compare repeated runs instead of printing one run")
     args = parser.parse_args()
 
-    results = json.loads(Path(config.RESULTS_PATH).read_text())
     with open(ANSWER_KEY, newline="") as f:
         keys = {k["ledger_id"]: k for k in csv.DictReader(f)}
+    if args.compare:
+        compare_runs(args.compare, keys)
+        return
+    results = json.loads(Path(config.RESULTS_PATH).read_text())
 
     print(table(results, keys))
     right = sum(r["answer"]["verdict"] == keys[r["ledger_id"]]["verdict"] for r in results)
     exact = sum(not compare(r, keys[r["ledger_id"]]) for r in results)
+    proposed_ok = sum(r["answer"].get("proposed_resolution") == keys[r["ledger_id"]]["resolution"]
+                      for r in results)
+    print(f"\nProposed resolution right (before routing): {proposed_ok}/{len(results)}.", end="")
     calls = [c for r in results for c in r["calls"]]
     print(f"\nVerdict right: {right}/{len(results)}. All fields right: {exact}/{len(results)}. "
           f"Model calls: {len(calls)}. Est. cost: ${sum(c['cost_usd'] for c in calls):.4f}. "

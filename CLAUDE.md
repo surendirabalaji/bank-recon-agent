@@ -16,8 +16,9 @@ Flow: `bot (exact match) -> Unverified items -> agent (suggestion) -> human revi
 app/
   bank/       mock of the 2 pages the bot drives: /review-transactions + "Arcadia Bank (mock)" (Flask)
   review/     human review screen for agent suggestions (Flask), not the /review-transactions page
+              pages: / (suggestions), /item/<id> (approve/reject), /audit (log)
   agent/      investigator agent (OpenAI Responses API, SQL snapshot per item)
-  db.py       SQLite storage (stdlib sqlite3)
+  db.py       append-only SQLite audit log (stdlib sqlite3)
 bot/          Robot Framework bot (reconcile.robot + README)
 data/         seed data; data/raw/ is git-ignored
 tests/        pytest tests
@@ -37,6 +38,7 @@ pytest                    # run tests
 
 python data/build_demo.py # rebuild data/demo/ from ReconEval train (needs data/raw/, see below)
 python data/check_rule.py # old bot's amount-only rule vs the answer key
+python data/learn_policy.py # resolution policy table from TRAIN -> app/agent/resolution_policy.json (D22)
 
 python -m app.bank        # mock site on http://127.0.0.1:5001 (needs BANK_USER/BANK_PASSWORD in .env)
 python -m app.bank reset  # clean state: deletes output/bot_results.json
@@ -46,7 +48,11 @@ robot --outputdir output bot/reconcile.robot   # the rule-based bot (site must b
 python -m app.agent.run [--model gpt-6.2-sol] [--limit N] [--only L-004]
                           # investigator on every item (needs OPENAI_API_KEY in .env and
                           # output/bot_results.json); writes output/agent_results.json + agent_trace.jsonl
-python -m app.agent.report [--scratchpad L-004]   # scoring step: the only one that reads answer_key.csv
+python -m app.agent.report [--scratchpad L-004] [--compare A.json B.json ...]
+                          # scoring step: the only agent step that reads answer_key.csv
+
+python -m app.review import  # bot results + agent suggestions -> output/audit.db (safe to rerun)
+python -m app.review         # human review screen on http://127.0.0.1:5002 (REVIEW_PORT to change)
 ```
 
 Mock site pages: `/review-transactions` (company ledger, statuses), `/login`, `/accounts`,
@@ -55,8 +61,6 @@ Mock site pages: `/review-transactions` (company ledger, statuses), `/login`, `/
 
 `data/raw/` (git-ignored) holds the ReconEval download:
 `load_dataset("caiotheodoro/recon-eval", cache_dir="data/raw/hf_cache").save_to_disk("data/raw/recon-eval")`.
-
-Commands for the review screen will be added as it is built.
 
 ## Rules
 

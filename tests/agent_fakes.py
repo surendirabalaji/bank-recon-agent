@@ -22,9 +22,10 @@ def final(answer):
 
 
 def answer(**overrides):
-    base = {"verdict": "EXCEPTION", "exception_type": None, "resolution": "escalate",
+    base = {"verdict": "EXCEPTION", "exception_type": None,
             "matched_bank_ids": [], "confidence": 0.2, "reason": "Not enough evidence.",
-            "evidence_row_ids": [], "missing_evidence": ["statement for this payment"],
+            "evidence_row_ids": [], "missing_evidence": [{"item": "statement for this payment",
+                                                          "blocking": True}],
             "amount_checks": []}
     return base | overrides
 

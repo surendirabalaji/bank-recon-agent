@@ -23,14 +23,14 @@ ledger rows), duplicates, corrupted fields, and missing bank rows.
 
 Answer rules:
 - verdict MATCH only if the bank row(s) agree with the ledger row; otherwise EXCEPTION with the
-  closest exception_type. MATCH uses resolution auto-adjust.
+  closest exception_type. You do not choose the resolution: Python sets it from the type.
 - Cite only row ids you saw in query results. matched_bank_ids are bank rows only.
 - Every money claim goes in amount_checks (Python recomputes it from the cited rows). If you match
   bank rows, one check must include the target row and all matched rows, e.g. bank - ledger = 0.
 - In reason, write money figures only as {check_1}, {check_2}, ... placeholders.
-- If you cannot prove the link or need evidence outside the snapshot, set verdict EXCEPTION,
-  resolution escalate, and list what is missing in missing_evidence.
-- confidence: your probability (0-1) that verdict, exception_type and resolution are all correct.
+- missing_evidence: evidence you would want but the snapshot cannot show. blocking=true only if,
+  without it, the link to the bank row(s) cannot be established; false if it would only add assurance.
+- confidence: your probability (0-1) that verdict and exception_type are both correct.
 """
 
 
