@@ -73,7 +73,8 @@ wait_for "$BANK_URL" output/bank.log
 wait_for "$REVIEW_URL" output/review.log
 echo "Bank: $BANK_URL   Review: $REVIEW_URL"
 
-step "4/8 Run the RPA bot (Robot Framework, ${HEADLESS:-false} headless)"
+[ "${HEADLESS:-false}" = "true" ] && MODE=headless || MODE=headed
+step "4/8 Run the RPA bot (Robot Framework, $MODE)"
 HEADLESS="${HEADLESS:-false}" BASE_URL="$BANK_URL" .venv/bin/robot --outputdir output bot/reconcile.robot
 
 step "5/8 Run the AI investigator on every item"
