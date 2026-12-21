@@ -70,8 +70,9 @@ Rates per 1,000 items at the EVAL mix (official D28 unless marked):
 - **Data:** live bank-statement and ERP feeds instead of CSV files; the same read-only snapshot per item.
 - **People:** reviewer login and roles (the reviewer name is typed today, D18), and real corrections in place
   of the simulated TRAIN reviewer used to learn skills.
-- **Routing:** a bigger Verified query budget, then recalibration on fresh labelled cases (future work, D30),
-  and a check that compares the description's bank code with the account (the D32 blind spot).
+- **Routing:** a bigger Verified query budget, then recalibration on fresh labelled cases (future work, D30).
+  The routing score already compares the description's bank code with the account (D34); the investigator's
+  explanations and the judge do not yet (the D32 blind spot, README roadmap item 3).
 - **Quality control:** sampled human QA, since the explanation judge agrees with a person only 50% of the
   time (D32); repeated runs to measure run-to-run noise; monitoring of the score distribution, escalation
   rate, and cost per item.
