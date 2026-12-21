@@ -290,12 +290,21 @@ make stop      # when you are done</pre>
 
 <h3>The routing score, and why everything still reaches a person</h3>
 <p>The AI reports how confident it is, but in testing it said 99% for right and wrong answers alike, so that number is recorded and not used. In the official run, routing on it gave every item a warning. After the official results I replaced it with a score the program computes itself, first as an average of four checks (decision D29) and now in a redesigned form (D34).</p>
-<p>The program compares the matched bank row with the ledger row field by field: the date, the payee name, the bank code in the description against the account, the reference, the currency and the amount. It asks whether the AI's answer explains exactly the differences it finds; on the practice cases, every answer that did not was wrong. It combines that with four checks on how the answer was produced (passed the checks the first time, agrees with the approved skills, how thorough the search was, and whether the amounts fit the kind of problem claimed), using three numbers fitted on 100 practice cases. Anything under 0.8689 gets a warning.</p>
+<p>The program compares the matched bank row with the ledger row field by field: the date, the payee name, the bank code in the description against the account, the reference, the currency and the amount. It asks whether the AI's answer explains exactly the differences it finds; on the practice cases, every answer that did not was wrong. It combines that with four checks on how the answer was produced (passed the checks the first time, agrees with the approved skills, how thorough the search was, and whether the amounts fit the kind of problem claimed), using three numbers fitted on 100 practice cases with logistic regression, a standard method for predicting a yes-or-no outcome (here: was the answer right?). Anything under 0.8689 gets a warning.</p>
 <p>That cut-off aims for at least 90% of the unwarned answers to be right on the practice cases. I tried 95% first, but when I refitted on part of the practice cases and tested on the rest, it held only 88.5%; the 90% target held at 93.2%, and no wrong-payee or wrong-bank-code answer slipped through. I made that switch after seeing the follow-up numbers on the test cases, so the test-case figures for it in section 4 are a rough guide. One blind spot remains: some date mismatches show the same date in both rows, so no field check can see them. They are the only wrong answers the cut-off lets through.</p>
 <p>A warning is only a label. Every suggestion still waits for a person, with or without one.</p>
 
 <h3>Skills: teaching the AI new checks</h3>
 <p>A skill is an extra check written as a database query. The program runs it before the AI starts and hands the result over as a hint. A second AI model drafts skills from corrections. For this project the corrections came from a simulated reviewer, which marked the AI's practice answers against the known answers; no real people were involved. A new skill has to pass tests on cases it wasn't built from, and a person has to approve it before it is used. One skill exists in three versions. I rejected the first, the second was used in the official test, and the third is in use now; the second is marked superseded. Every approval and rejection is also written to the audit log. Corrections that reviewers enter in the app are saved so this can be done with real feedback later. The full history, with the exact queries and test results, is in <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/c8c461b/docs/skill_lifecycle.md">docs/skill_lifecycle.md</a>.</p>
+
+<h3>Which AI model does which job</h3>
+<table class="keep">
+<tr><th style="width:17%">Job</th><th style="width:15%">Model</th><th style="width:24%">When it runs</th><th>Why this one</th></tr>
+<tr><td>Investigator</td><td><code>gpt-6.2-sol</code></td><td>In the app, on every transaction</td><td>It runs on every item, so the price per call matters. It is the mid-priced model ($2 in, $10 out per million tokens), with medium reasoning effort.</td></tr>
+<tr><td>Skill writer</td><td><code>gpt-6.3-astra</code></td><td>Behind the scenes, only when someone asks for a new skill</td><td>Finding a general rule from 20 examples, without copying their numbers, is the hardest job here, so it gets the strongest model ($8 in, $40 out). It runs only a few times in total, about 10 to 13 cents per draft.</td></tr>
+<tr><td>Grader</td><td><code>gpt-5.6-terra</code></td><td>Testing only, never in the app</td><td>It answers one narrow question (do the cited rows support the explanation?), so low reasoning effort is enough. It is a different model from the investigator, so it is less likely to share its blind spots, and it does not know which setup produced an answer.</td></tr>
+</table>
+<p class="src">All three come from one provider (OpenAI) behind a small interface in <code>app/agent/provider.py</code>, so the automated tests can use a scripted stand-in and a model can be swapped without changing the investigation loop. A planned comparison with a cheaper investigator (<code>gpt-6.1-terra</code>) was dropped when the test was scoped down (D28). Models, settings and prices: decision D11.</p>
 
 <h2>4. The data and the test results</h2>
 <p>ReconEval (version 0.1.0, by Caio Theodoro) is a free public dataset under a licence that allows reuse with credit (CC-BY-4.0). It has 3,198 practice cases and 800 test cases. Each case is a made-up ledger entry and bank row, labelled with the correct answer: a match, or one of nine kinds of problem, each with a severity weight. I chose it because it is public, has known answers, and covers the problems an amount check misses. Its limit is that each case has at most one possible bank row, so the AI never has to choose between several candidates.</p>
@@ -315,7 +324,7 @@ make stop      # when you are done</pre>
 <tr><td>Average AI time per transaction</td><td class="n">not measured</td><td class="n">10.9 s</td><td class="n">9.5 s</td></tr>
 <tr><td>AI fees per transaction</td><td class="n">none</td><td class="n">1.5 cents</td><td class="n">1.2 cents</td></tr>
 </table>
-<p class="src">Source: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/b18c2b1/data/stage_d/summary.json">data/stage_d/summary.json</a> at commit b18c2b1. "With skill" means skill version 2. The bot column applies the same amount rule in code to all 800 test cases.</p>
+<p class="src">Source: <a href="https://github.com/surendirabalaji/bank-recon-agent/blob/b18c2b1/data/stage_d/summary.json">data/stage_d/summary.json</a> at commit b18c2b1. "With skill" means skill version 2. The bot column applies the same amount rule in code to all 800 test cases. Every number in this table is computed by code against the known answers; no AI model grades any of them. The only measure graded by an AI model is the explanation check, the last item in the list below.</p>
 <p>The AI was run on 141 test cases, about 14 of each kind, and the results were weighted to match how common each kind is in the full 800. Both AI versions ran on the same 141 cases; a $6 spending cap stopped 17 of the 300 planned runs. Severity-weighted recall is the dataset's own measure. Each kind of problem has a weight from 0.2 to 1.0. For the most serious kinds (weight 0.9 or more) any flag counts as a catch, and for the others the AI must name the exact kind. Flagging every case as a problem would score 0.667.</p>
 <p>The skill was a trade-off. It raised the right-call rate by 14 points and the right-kind rate by 15, and precision went from 67% to 91%. It also lowered severity-weighted recall by 0.038, because its hint that a reference number looked "normal" talked the AI out of flagging some wrong bank codes and damaged fields.</p>
 <p><b>Follow-up checks, not part of the official results.</b> These were designed after the official numbers were known, so they are a rough guide only.</p>
@@ -326,7 +335,7 @@ make stop      # when you are done</pre>
   <li><b>Explanations.</b> In the official run a second AI model graded 20 of the AI's explanations blind: 10 supported, 9 partly supported, 1 not supported. Afterwards a person graded the same 20, also blind: 18 supported, 2 partly. They agreed on 10 of 20 (0.50, 95% range about 0.30 to 0.70). The grader was stricter on claims that something is absent, such as "no duplicate found", but it missed both problems the person found, so it cannot yet stand in for a human grader.</li>
 </ul>
 
-<h2>5. Time and effort</h2>
+<h2>5. Time, effort and cost</h2>
 <table class="keep">
 <tr><th style="width:30%">What</th><th>Result</th></tr>
 <tr><td>How long the bot takes<br><span class="src">measured, saved demo run</span></td><td>111 clicks and page reads across 13 transactions, in 3.12 seconds. That is 8 actions per transaction plus 7 for logging in and moving between pages.</td></tr>
@@ -334,10 +343,30 @@ make stop      # when you are done</pre>
 </table>
 <p>Keep these numbers apart. The AI's 9.5 seconds per transaction is computer time from the official test. In the demo run it averaged 11.3 seconds, 147 seconds for all 13 transactions. The bot's 3.12 seconds comes from a separate run.</p>
 
+<table class="keep">
+<tr><th style="width:30%">AI cost</th><th>Amount</th></tr>
+<tr><td>Per transaction<br><span class="src">official test</span></td><td>1.2 cents with the skill, 1.5 cents without: <b>$12.19 per 1,000 transactions</b> (likely range $11.90 to $12.57). On average 3.6 AI calls and 2.5 searches per transaction. Most of the cost is input, because each turn re-sends the conversation so far.</td></tr>
+<tr><td>Live demo run</td><td>About 20 cents for the 13 demo transactions.</td></tr>
+<tr><td>Drafting a skill</td><td>10 to 13 cents for the skill writer. The first draft also ran the investigator on 20 practice cases, 28 cents.</td></tr>
+<tr><td>Official test</td><td>$5.49 in total: $1.32 to set the cut-off on 100 practice cases, $4.11 on the test cases, 6 cents to grade 20 explanations. A hard $6 cap stopped new runs before it could be exceeded.</td></tr>
+<tr><td>Follow-up checks</td><td>86 cents for the D29 reruns. The routing score, the cut-off and the citation re-check reused saved answers and cost nothing.</td></tr>
+</table>
+<p class="src">All costs are estimates from token counts and list prices checked on 19 December 2026, not invoices. Reviewer time, hosting and the bot's infrastructure are not included. Sources: data/stage_d/summary.json, DECISIONS.md (D11, D24, D25, D28, D29).</p>
+
 <h2>6. What I learned and what I would do next</h2>
 <p>The AI is most useful on problems the amount check can't see, such as a wrong payee, a wrong date or a duplicate, and on payments split or combined across several bank rows. There it gives the reviewer the exact rows and a sum they can trust.</p>
 <p>The biggest gap in the official run was routing: the system could not tell a correct quick check from a wrong one, so every transaction the bot Verified went to a person with a warning. The field-by-field comparison I planned as the next step now drives the routing score (section 3). A quick check that agrees with the fields no longer gets a warning automatically, and an answer that ignores a wrong payee or bank code always does. This is a follow-up result, measured after the official test.</p>
 <p>Next, I would give the AI the same comparison as evidence, the way it receives skill results today. Its explanations, and the automatic grader (a second AI model I used to check them), still miss the bank code. A mismatch would not decide anything: it is a fact for the AI to interpret. Then I would find what marks the date mismatches that show identical dates, give quick checks more searches, refit the cut-off on fresh practice cases, and measure once on a fresh test sample. I would save the AI's searches in every test run, so its citations can always be re-checked, and test on harder cases than ReconEval has: several plausible bank rows for one payment, messy descriptions, and fees, split payments and combined payments. Finally, I would run the timed reviewer study described below.</p>
+
+<h3>Limitations</h3>
+<ul>
+  <li><b>One run per setup.</b> The dataset's documentation warns that differences in severity-weighted recall below about 0.08 from a single run can be noise. The skill's 0.038 drop is inside that range.</li>
+  <li><b>Small calibration sample.</b> The cut-off rests on 100 practice cases, only 10 of them matches.</li>
+  <li><b>Easy candidate search.</b> Each ReconEval case has at most one possible bank row. Partial matches, which follow an abbreviation rule the dataset does not state, are missed by every setup.</li>
+  <li><b>Simulated reviewer.</b> The skill was learned from corrections made against the known answers, not from real people.</li>
+  <li><b>Explanation quality is not reliably measured.</b> The AI grader agreed with a person on only 10 of 20 explanations.</li>
+  <li><b>Costs are estimates</b> from token counts and list prices.</li>
+</ul>
 
 <h3>Future measurements</h3>
 <p>I have not yet measured how much time the AI saves the person reviewing each transaction. To measure it, I would give the same reviewers matched sets of cases with known answers, once with only the bot's result and once with the AI's evidence and suggestion as well, in alternating order. I would record how long each case takes and whether the decision was right.</p>
